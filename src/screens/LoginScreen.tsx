@@ -5,9 +5,13 @@ import { Screen } from '../components/Screen';
 import { theme } from '../theme';
 import { useAuth } from '../state/AuthContext';
 import { authService } from '../auth';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { AuthStackParamList } from '../navigation/types';
 
 export function LoginScreen(): React.JSX.Element {
   const { login } = useAuth();
+  const navigation = useNavigation<NativeStackNavigationProp<AuthStackParamList>>();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -59,6 +63,9 @@ export function LoginScreen(): React.JSX.Element {
         </Pressable>
         <Pressable onPress={() => void resetPassword()} accessibilityRole="button">
           <Text style={styles.link}>Forgot password?</Text>
+        </Pressable>
+        <Pressable onPress={() => navigation.navigate('Register')} accessibilityRole="button">
+          <Text style={styles.link}>Create an account</Text>
         </Pressable>
       </View>
     </Screen>

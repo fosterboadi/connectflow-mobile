@@ -9,6 +9,7 @@ type AuthContextValue = {
   isRestoring: boolean;
   user: User | null;
   login: (email: string, password: string) => Promise<void>;
+  register: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   updateUser: (changes: Partial<Pick<User, 'first_name' | 'last_name' | 'professional_role' | 'bio' | 'timezone'>>) => Promise<void>;
 };
@@ -62,6 +63,8 @@ export function AuthProvider({ children }: PropsWithChildren): React.JSX.Element
     setSession(await authService.login(email.trim(), password));
   }, []);
 
+  const register = useCallback((email: string, password: string) => authService.register(email.trim(), password), []);
+
   const logout = useCallback(async () => {
     await authService.logout();
     setSession(null);
@@ -74,8 +77,8 @@ export function AuthProvider({ children }: PropsWithChildren): React.JSX.Element
   }, [session]);
 
   const value = useMemo(
-    () => ({ isAuthenticated: session !== null, isRestoring, user: session?.user ?? null, login, logout, updateUser }),
-    [isRestoring, login, logout, session, updateUser],
+    () => ({ isAuthenticated: session !== null, isRestoring, user: session?.user ?? null, login, register, logout, updateUser }),
+    [isRestoring, login, register, logout, session, updateUser],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

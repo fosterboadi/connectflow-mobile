@@ -1,6 +1,7 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
 import { LoginScreen } from '../screens/LoginScreen';
+import { RegisterScreen } from '../screens/RegisterScreen';
 import { PlaceholderScreen } from '../screens/PlaceholderScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { ConversationsScreen } from '../screens/ConversationsScreen';
@@ -19,6 +20,7 @@ function AuthNavigator(): React.JSX.Element {
   return (
     <AuthStack.Navigator>
       <AuthStack.Screen name="Login" component={LoginScreen} options={{ title: 'Sign in' }} />
+      <AuthStack.Screen name="Register" component={RegisterScreen} options={{ title: 'Create account' }} />
     </AuthStack.Navigator>
   );
 }

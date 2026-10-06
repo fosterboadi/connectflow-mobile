@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, TextInput } from 'react-native';
 import { Screen } from '../components/Screen';
 import { theme } from '../theme';
 import { useAuth } from '../state/AuthContext';
+import { authService } from '../auth';
 
 export function ProfileScreen(): React.JSX.Element {
   const { user, logout, updateUser } = useAuth();
@@ -11,11 +12,42 @@ export function ProfileScreen(): React.JSX.Element {
   const [lastName, setLastName] = useState(user?.last_name ?? '');
   const [bio, setBio] = useState(user?.bio ?? '');
   const [status, setStatus] = useState<string | null>(null);
+  const [isCheckingVerification, setIsCheckingVerification] = useState(false);
+  const [isResendingVerification, setIsResendingVerification] = useState(false);
 
   return (
     <Screen>
       <Text style={styles.title}>{user?.full_name || user?.email || 'Profile'}</Text>
       <Text style={styles.email}>{user?.email}</Text>
+      <Text style={[styles.verification, user?.email_verified ? styles.verified : styles.unverified]}>
+        {user?.email_verified ? 'Email verified' : 'Email verification required'}
+      </Text>
+      {!user?.email_verified ? (
+        <>
+          <Pressable disabled={isCheckingVerification} onPress={() => void (async () => {
+            setIsCheckingVerification(true);
+            try {
+              const verified = await authService.refreshVerification();
+              setStatus(verified ? 'Email verified. Sign in again if prompted.' : 'Email is not verified yet.');
+            } catch (error) {
+              setStatus(error instanceof Error ? error.message : 'Unable to check verification status.');
+            } finally {
+              setIsCheckingVerification(false);
+            }
+          })()}><Text style={styles.link}>{isCheckingVerification ? 'Checking...' : 'I verified my email'}</Text></Pressable>
+          <Pressable disabled={isResendingVerification} onPress={() => void (async () => {
+            setIsResendingVerification(true);
+            try {
+              await authService.resendVerification();
+              setStatus('Verification email sent.');
+            } catch (error) {
+              setStatus(error instanceof Error ? error.message : 'Unable to resend verification email.');
+            } finally {
+              setIsResendingVerification(false);
+            }
+          })()}><Text style={styles.link}>{isResendingVerification ? 'Sending...' : 'Resend verification email'}</Text></Pressable>
+        </>
+      ) : null}
       <TextInput accessibilityLabel="First name" placeholder="First name" value={firstName} onChangeText={setFirstName} style={styles.input} />
       <TextInput accessibilityLabel="Last name" placeholder="Last name" value={lastName} onChangeText={setLastName} style={styles.input} />
       <TextInput accessibilityLabel="Bio" multiline placeholder="Bio" value={bio} onChangeText={setBio} style={[styles.input, styles.bio]} />
@@ -33,6 +65,10 @@ export function ProfileScreen(): React.JSX.Element {
 const styles = StyleSheet.create({
   title: { ...theme.typography.title, color: theme.colors.text },
   email: { ...theme.typography.body, color: theme.colors.mutedText, marginTop: theme.spacing.sm },
+  verification: { ...theme.typography.caption, marginTop: theme.spacing.sm },
+  verified: { color: theme.colors.primary },
+  unverified: { color: theme.colors.danger },
+  link: { ...theme.typography.caption, color: theme.colors.primary, marginTop: theme.spacing.sm },
   input: { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderRadius: 8, borderWidth: 1, color: theme.colors.text, marginTop: theme.spacing.md, padding: theme.spacing.md },
   bio: { minHeight: 100, textAlignVertical: 'top' },
   status: { ...theme.typography.caption, color: theme.colors.primary, marginTop: theme.spacing.sm },
