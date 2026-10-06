@@ -70,3 +70,12 @@ Use Expo's platform commands after configuring platform credentials:
 npm run android
 npm run ios
 ```
+
+To create an installable Android APK with EAS:
+
+```bash
+npx eas login
+npm run build:android
+```
+
+Download the APK from the EAS build page when the build completes, then open it on an Android device to install it. Configure the same `EXPO_PUBLIC_*` values in EAS environment variables before building a production-ready binary.

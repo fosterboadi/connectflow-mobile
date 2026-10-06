@@ -3,6 +3,9 @@
     "name": "ConnectFlow",
     "slug": "connectflow-mobile",
     "version": "1.0.0",
+    "android": {
+      "package": "com.connectflow.mobile"
+    },
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "splash": {
