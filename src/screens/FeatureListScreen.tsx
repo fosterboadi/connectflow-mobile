@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { apiClient } from '../api';
@@ -21,7 +21,7 @@ function valueAt(row: Row, path: string): string {
   return String(value);
 }
 
-export function FeatureListScreen({ route }: Props): React.JSX.Element {
+export function FeatureListScreen({ route, navigation }: Props): React.JSX.Element {
   const feature = useMemo(() => featureCatalog.find((item) => item.key === route.params.featureKey), [route.params.featureKey]);
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
@@ -52,7 +52,12 @@ export function FeatureListScreen({ route }: Props): React.JSX.Element {
         keyExtractor={(item, index) => String(item.id ?? index)}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} />}
         ListEmptyComponent={<StateView title={`No ${feature.title.toLowerCase()} found`} message="Records will appear here when they are available to your account." />}
-        renderItem={({ item }) => <View style={styles.row}>{feature.fields.map((field) => <View key={field} style={styles.field}><Text style={styles.label}>{field.replaceAll('_', ' ')}</Text><Text style={styles.value}>{valueAt(item, field)}</Text></View>)}</View>}
+        renderItem={({ item }) => {
+          const content = <View style={styles.row}>{feature.fields.map((field) => <View key={field} style={styles.field}><Text style={styles.label}>{field.replaceAll('_', ' ')}</Text><Text style={styles.value}>{valueAt(item, field)}</Text></View>)}</View>;
+          return feature.key === 'projects' && typeof item.id === 'string'
+            ? <Pressable onPress={() => navigation.navigate('ProjectDetail', { projectId: item.id as string, title: String(item.name ?? 'Project') })}>{content}</Pressable>
+            : content;
+        }}
       />
     </Screen>
   );

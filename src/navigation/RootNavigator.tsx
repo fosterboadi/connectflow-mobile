@@ -8,6 +8,7 @@ import { ConversationDetailScreen } from '../screens/ConversationDetailScreen';
 import { NotificationsScreen } from '../screens/NotificationsScreen';
 import { HomeScreen } from '../screens/HomeScreen';
 import { FeatureListScreen } from '../screens/FeatureListScreen';
+import { ProjectDetailScreen } from '../screens/ProjectDetailScreen';
 import { useAuth } from '../state/AuthContext';
 import type { AppStackParamList, AuthStackParamList } from './types';
 
@@ -27,6 +28,7 @@ function AppNavigator(): React.JSX.Element {
     <AppStack.Navigator>
       <AppStack.Screen name="Home" component={HomeScreen} options={{ title: 'Workspace' }} />
       <AppStack.Screen name="FeatureList" component={FeatureListScreen} options={({ route }) => ({ title: route.params.featureKey })} />
+      <AppStack.Screen name="ProjectDetail" component={ProjectDetailScreen} options={({ route }) => ({ title: route.params.title })} />
       <AppStack.Screen name="Conversations" component={ConversationsScreen} options={{ title: 'Conversations' }} />
       <AppStack.Screen name="ConversationDetail" component={ConversationDetailScreen} options={({ route }) => ({ title: route.params.title })} />
       <AppStack.Screen name="Notifications" component={NotificationsScreen} />

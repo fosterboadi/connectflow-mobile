@@ -4,6 +4,7 @@ export type AuthStackParamList = { Login: undefined };
 export type AppStackParamList = {
   Home: undefined;
   FeatureList: { featureKey: string };
+  ProjectDetail: { projectId: string; title: string };
   Conversations: undefined;
   ConversationDetail: { channelId: string; title: string };
   Notifications: undefined;

@@ -75,6 +75,36 @@ export type Call = {
   created_at: string;
 };
 
+export type ProjectMilestone = {
+  id: string;
+  project: string;
+  title: string;
+  description: string;
+  target_date: string | null;
+  is_completed: boolean;
+  completed_at: string | null;
+};
+
+export type Project = {
+  id: string;
+  name: string;
+  description: string;
+  host_organization_name: string;
+  created_at: string;
+  milestones: ProjectMilestone[];
+};
+
+export type ProjectTask = {
+  id: string;
+  project: string;
+  title: string;
+  description: string;
+  status: string;
+  due_date: string | null;
+  assigned_to_details: User | null;
+  created_at: string;
+};
+
 export class ApiError extends Error {
   readonly status: number;
   readonly body: ApiErrorBody | null;

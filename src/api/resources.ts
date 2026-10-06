@@ -1,5 +1,5 @@
 import { apiClient } from './client';
-import type { Channel, Message, Notification, User } from '../types/api';
+import type { Channel, Message, Notification, Project, ProjectTask, User } from '../types/api';
 import { collectionResults } from './response';
 
 type Collection<T> = T[] | { results: T[] };
@@ -31,5 +31,19 @@ export const notificationApi = {
 export const profileApi = {
   update(userId: number | string, changes: Partial<Pick<User, 'first_name' | 'last_name' | 'professional_role' | 'bio' | 'timezone'>>): Promise<User> {
     return apiClient.patch<User>(`users/${userId}/`, changes);
+  },
+};
+
+export const projectApi = {
+  get(id: string): Promise<Project> {
+    return apiClient.get<Project>(`projects/${id}/`);
+  },
+
+  listTasks(projectId: string): Promise<ProjectTask[]> {
+    return apiClient.get<Collection<ProjectTask>>(`project-tasks/?project=${encodeURIComponent(projectId)}`).then(collectionResults);
+  },
+
+  createTask(input: Pick<ProjectTask, 'project' | 'title' | 'description' | 'status' | 'due_date'>): Promise<ProjectTask> {
+    return apiClient.post<ProjectTask>('project-tasks/', input);
   },
 };
