@@ -16,6 +16,12 @@
     ],
     "plugins": [
       "expo-asset"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "f97f9648-e8e9-4d01-bf6f-257803018c51"
+      }
+    },
+    "owner": "fosterboadi152"
   }
 }
