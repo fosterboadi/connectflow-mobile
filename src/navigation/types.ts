@@ -1,0 +1,15 @@
+import type { NavigatorScreenParams } from '@react-navigation/native';
+
+export type AuthStackParamList = { Login: undefined };
+export type AppStackParamList = {
+  Home: undefined;
+  FeatureList: { featureKey: string };
+  Conversations: undefined;
+  ConversationDetail: { channelId: string; title: string };
+  Notifications: undefined;
+  Profile: undefined;
+};
+export type RootStackParamList = {
+  Auth: NavigatorScreenParams<AuthStackParamList>;
+  App: NavigatorScreenParams<AppStackParamList>;
+};

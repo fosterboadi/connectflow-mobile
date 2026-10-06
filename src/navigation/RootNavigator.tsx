@@ -1,0 +1,44 @@
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+
+import { LoginScreen } from '../screens/LoginScreen';
+import { PlaceholderScreen } from '../screens/PlaceholderScreen';
+import { ProfileScreen } from '../screens/ProfileScreen';
+import { ConversationsScreen } from '../screens/ConversationsScreen';
+import { ConversationDetailScreen } from '../screens/ConversationDetailScreen';
+import { NotificationsScreen } from '../screens/NotificationsScreen';
+import { HomeScreen } from '../screens/HomeScreen';
+import { FeatureListScreen } from '../screens/FeatureListScreen';
+import { useAuth } from '../state/AuthContext';
+import type { AppStackParamList, AuthStackParamList } from './types';
+
+const AuthStack = createNativeStackNavigator<AuthStackParamList>();
+const AppStack = createNativeStackNavigator<AppStackParamList>();
+
+function AuthNavigator(): React.JSX.Element {
+  return (
+    <AuthStack.Navigator>
+      <AuthStack.Screen name="Login" component={LoginScreen} options={{ title: 'Sign in' }} />
+    </AuthStack.Navigator>
+  );
+}
+
+function AppNavigator(): React.JSX.Element {
+  return (
+    <AppStack.Navigator>
+      <AppStack.Screen name="Home" component={HomeScreen} options={{ title: 'Workspace' }} />
+      <AppStack.Screen name="FeatureList" component={FeatureListScreen} options={({ route }) => ({ title: route.params.featureKey })} />
+      <AppStack.Screen name="Conversations" component={ConversationsScreen} options={{ title: 'Conversations' }} />
+      <AppStack.Screen name="ConversationDetail" component={ConversationDetailScreen} options={({ route }) => ({ title: route.params.title })} />
+      <AppStack.Screen name="Notifications" component={NotificationsScreen} />
+      <AppStack.Screen name="Profile">
+        {() => <ProfileScreen />}
+      </AppStack.Screen>
+    </AppStack.Navigator>
+  );
+}
+
+export function RootNavigator(): React.JSX.Element {
+  const { isAuthenticated, isRestoring } = useAuth();
+  if (isRestoring) return <PlaceholderScreen title="Restoring your session..." />;
+  return isAuthenticated ? <AppNavigator /> : <AuthNavigator />;
+}
