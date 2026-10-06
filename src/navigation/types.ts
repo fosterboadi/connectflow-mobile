@@ -9,6 +9,7 @@ export type AppStackParamList = {
   ConversationDetail: { channelId: string; title: string };
   Notifications: undefined;
   Profile: undefined;
+  Settings: undefined;
 };
 export type RootStackParamList = {
   Auth: NavigatorScreenParams<AuthStackParamList>;

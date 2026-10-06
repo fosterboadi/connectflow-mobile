@@ -38,6 +38,8 @@ The current mobile API target is configured locally with the deployed Render ori
 
 Registration is available from the sign-in screen. New users receive a Firebase verification email, and the Profile screen provides verification status, refresh, and resend actions.
 
+The Workspace header includes Settings for profile/security access, notification and layout preferences, switching accounts, and logging out.
+
 The mobile app signs in with Firebase email/password and sends the resulting Firebase ID token to Django as `Authorization: Bearer <id-token>`. Required public client settings are:
 
 ```text
