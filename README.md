@@ -44,6 +44,8 @@ Conversation screens support channel search and filtering, session favorites, me
 
 The mobile app signs in with Firebase email/password and sends the resulting Firebase ID token to Django as `Authorization: Bearer <id-token>`. Required public client settings are:
 
+Backend integration requirements for the chat experience are documented in [BACKEND_CHAT_INTEGRATION.md](./BACKEND_CHAT_INTEGRATION.md).
+
 ```text
 EXPO_PUBLIC_FIREBASE_API_KEY
 EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN
