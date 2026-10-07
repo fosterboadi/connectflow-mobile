@@ -32,6 +32,13 @@ export type Channel = {
   read_only: boolean;
   member_count: number;
   display_name?: string;
+  project_name?: string;
+  unread_count?: number;
+  last_message?: {
+    content: string;
+    created_at: string;
+    sender_name?: string;
+  } | null;
   created_at: string;
 };
 

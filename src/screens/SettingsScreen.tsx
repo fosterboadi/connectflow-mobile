@@ -56,7 +56,7 @@ function SettingToggle({ label, description, value, onValueChange }: { label: st
   return (
     <View style={styles.toggleRow}>
       <View style={styles.toggleCopy}><Text style={styles.actionTitle}>{label}</Text><Text style={styles.actionDescription}>{description}</Text></View>
-      <Switch accessibilityLabel={label} value={value} onValueChange={onValueChange} trackColor={{ false: theme.colors.border, true: '#A9C4FF' }} thumbColor={value ? theme.colors.primary : '#FFFFFF'} />
+      <Switch accessibilityLabel={label} value={value} onValueChange={onValueChange} trackColor={{ false: theme.colors.border, true: '#AAB4C5' }} thumbColor={value ? theme.colors.primary : '#FFFFFF'} />
     </View>
   );
 }
@@ -64,7 +64,7 @@ function SettingToggle({ label, description, value, onValueChange }: { label: st
 const styles = StyleSheet.create({
   content: { paddingBottom: theme.spacing.xl },
   accountCard: { alignItems: 'center', backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderRadius: 14, borderWidth: 1, flexDirection: 'row', padding: theme.spacing.md },
-  avatar: { alignItems: 'center', backgroundColor: '#DCE8FF', borderRadius: 24, height: 48, justifyContent: 'center', width: 48 },
+  avatar: { alignItems: 'center', backgroundColor: '#E7EAF0', borderRadius: 24, height: 48, justifyContent: 'center', width: 48 },
   avatarText: { color: theme.colors.primary, fontSize: 20, fontWeight: '700' },
   accountCopy: { flex: 1, marginLeft: theme.spacing.sm },
   accountName: { ...theme.typography.body, color: theme.colors.text, fontWeight: '700' },

@@ -80,7 +80,7 @@ const styles = StyleSheet.create({
   messagesAction: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
   quickIcon: { color: theme.colors.surface, fontSize: 22, fontWeight: '700' },
   quickTitle: { ...theme.typography.heading, color: theme.colors.surface, marginTop: theme.spacing.sm },
-  quickCopy: { ...theme.typography.caption, color: '#DCE8FF', marginTop: theme.spacing.xs },
+  quickCopy: { ...theme.typography.caption, color: '#DDE3EE', marginTop: theme.spacing.xs },
   quickTitleDark: { ...theme.typography.heading, color: theme.colors.text, marginTop: theme.spacing.sm },
   quickCopyDark: { ...theme.typography.caption, color: theme.colors.mutedText, marginTop: theme.spacing.xs },
   sectionTitle: { ...theme.typography.heading, color: theme.colors.text, marginTop: theme.spacing.xl },
