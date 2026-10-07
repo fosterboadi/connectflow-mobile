@@ -112,6 +112,10 @@ export function ConversationDetailScreen({ route }: Props): React.JSX.Element {
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.keyboard}>
       <Screen>
+        <View style={styles.channelHeader}>
+          <View style={styles.channelBadge}><Text style={styles.channelBadgeText}>#</Text></View>
+          <View style={styles.channelCopy}><Text style={styles.channelTitle}>{route.params.title}</Text><Text style={styles.channelSubtitle}>Project conversation · Tap and hold a message for actions</Text></View>
+        </View>
         <View style={styles.statusBar}>
           <View style={[styles.statusDot, connection === 'connected' && styles.connectedDot]} />
           <Text style={styles.statusText}>{connection === 'connected' ? 'Live conversation' : connection === 'reconnecting' || connection === 'connecting' ? 'Connecting…' : 'Offline mode'}</Text>
@@ -134,7 +138,7 @@ export function ConversationDetailScreen({ route }: Props): React.JSX.Element {
           ListEmptyComponent={<StateView title={searchQuery ? 'No matching messages' : 'No messages yet'} message={searchQuery ? 'Try another word or teammate name.' : 'Start the conversation.'} />}
           renderItem={({ item }) => (
             <Pressable onLongPress={() => showMessageActions(item)} style={({ pressed }) => [styles.messageRow, pressed && styles.messagePressed]}>
-              <View style={[styles.message, String(item.sender) === String(user?.id) && styles.ownMessage]}>
+                      <View style={[styles.message, String(item.sender) === String(user?.id) && styles.ownMessage]}>
                 <View style={styles.messageHeader}>
                   <Text style={[styles.sender, String(item.sender) === String(user?.id) && styles.ownSender]}>{String(item.sender) === String(user?.id) ? 'You' : item.sender_details.full_name || item.sender_details.username}</Text>
                   <Text style={styles.time}>{new Date(item.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</Text>
@@ -170,6 +174,12 @@ export function ConversationDetailScreen({ route }: Props): React.JSX.Element {
 const styles = StyleSheet.create({
   keyboard: { flex: 1 },
   empty: { flex: 1 },
+  channelHeader: { alignItems: 'center', backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderRadius: 14, borderWidth: 1, flexDirection: 'row', marginBottom: theme.spacing.sm, padding: theme.spacing.sm },
+  channelBadge: { alignItems: 'center', backgroundColor: '#E8F0FF', borderRadius: 18, height: 36, justifyContent: 'center', width: 36 },
+  channelBadgeText: { color: theme.colors.primary, fontSize: 18, fontWeight: '700' },
+  channelCopy: { flex: 1, marginLeft: theme.spacing.sm },
+  channelTitle: { ...theme.typography.body, color: theme.colors.text, fontWeight: '700' },
+  channelSubtitle: { ...theme.typography.caption, color: theme.colors.mutedText, marginTop: 2 },
   statusBar: { alignItems: 'center', flexDirection: 'row', gap: theme.spacing.xs, paddingBottom: theme.spacing.sm },
   statusDot: { backgroundColor: theme.colors.disabled, borderRadius: 4, height: 8, width: 8 },
   connectedDot: { backgroundColor: '#12B76A' },

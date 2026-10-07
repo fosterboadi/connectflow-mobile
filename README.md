@@ -40,7 +40,7 @@ Registration is available from the sign-in screen. New users receive a Firebase 
 
 The Workspace header includes Settings for profile/security access, notification and layout preferences, switching accounts, and logging out.
 
-Conversation screens support channel search, message search, live connection status, incoming socket messages when the backend authorizes the socket, typing indicators, threaded replies, follow-up saves for the current chat session, pull-to-refresh, and server-provided reaction display. These features are intentionally focused on helping teams find decisions and keep project work moving rather than recreating a consumer social feed.
+Conversation screens support channel search and filtering, session favorites, message search, live connection status, incoming socket messages when the backend authorizes the socket, typing indicators, threaded replies, follow-up saves for the current chat session, pull-to-refresh, and server-provided reaction display. These features borrow WhatsApp/Messenger's low-friction message actions, Teams' project-channel structure, and Discord's search/thread discipline while staying focused on helping teams find decisions and keep project work moving rather than recreating a consumer social feed.
 
 The mobile app signs in with Firebase email/password and sends the resulting Firebase ID token to Django as `Authorization: Bearer <id-token>`. Required public client settings are:
 

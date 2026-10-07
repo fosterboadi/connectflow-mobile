@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { chatApi } from '../api';
@@ -18,6 +18,8 @@ export function ConversationsScreen({ navigation }: Props): React.JSX.Element {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<'all' | 'team' | 'private'>('all');
+  const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
 
   const load = useCallback(async (refresh = false) => {
     setError(null);
@@ -36,9 +38,11 @@ export function ConversationsScreen({ navigation }: Props): React.JSX.Element {
   useEffect(() => { void load(); }, [load]);
   const filteredChannels = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
-    if (!normalizedQuery) return channels;
-    return channels.filter((channel) => `${channel.display_name || channel.name} ${channel.description}`.toLowerCase().includes(normalizedQuery));
-  }, [channels, query]);
+    return channels
+      .filter((channel) => filter === 'all' || (filter === 'private' ? channel.is_private : !channel.is_private))
+      .filter((channel) => !normalizedQuery || `${channel.display_name || channel.name} ${channel.description}`.toLowerCase().includes(normalizedQuery))
+      .sort((left, right) => Number(favoriteIds.includes(right.id)) - Number(favoriteIds.includes(left.id)));
+  }, [channels, favoriteIds, filter, query]);
   if (loading) return <Screen><StateView title="Loading conversations" loading /></Screen>;
   if (error) return <Screen><RetryState message={error} onRetry={() => void load()} /></Screen>;
 
@@ -62,6 +66,13 @@ export function ConversationsScreen({ navigation }: Props): React.JSX.Element {
           value={query}
         />
       </View>
+      <ScrollView contentContainerStyle={styles.filters} horizontal showsHorizontalScrollIndicator={false}>
+        {(['all', 'team', 'private'] as const).map((item) => (
+          <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: filter === item }} onPress={() => setFilter(item)} style={[styles.filter, filter === item && styles.activeFilter]}>
+            <Text style={[styles.filterText, filter === item && styles.activeFilterText]}>{item === 'all' ? 'All channels' : item === 'team' ? 'Team' : 'Private'}</Text>
+          </Pressable>
+        ))}
+      </ScrollView>
       <FlatList
         data={filteredChannels}
         keyExtractor={(item) => item.id}
@@ -72,7 +83,12 @@ export function ConversationsScreen({ navigation }: Props): React.JSX.Element {
           <Pressable accessibilityRole="button" onPress={() => navigation.navigate('ConversationDetail', { channelId: item.id, title: item.display_name || item.name })} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
             <View style={styles.avatar}><Text style={styles.avatarText}>#</Text></View>
             <View style={styles.copy}><Text style={styles.name}>{item.display_name || item.name}</Text><Text numberOfLines={1} style={styles.preview}>{item.description || `${item.member_count} members`}</Text></View>
-            <View style={styles.meta}><Text style={styles.type}>{item.is_private ? 'Private' : 'Team'}</Text><Text style={styles.arrow}>›</Text></View>
+            <View style={styles.meta}>
+              <Pressable accessibilityLabel={favoriteIds.includes(item.id) ? 'Remove channel from favorites' : 'Add channel to favorites'} onPress={() => setFavoriteIds((current) => current.includes(item.id) ? current.filter((id) => id !== item.id) : [...current, item.id])}>
+                <Text style={styles.favorite}>{favoriteIds.includes(item.id) ? '★' : '☆'}</Text>
+              </Pressable>
+              <Text style={styles.type}>{item.is_private ? 'Private' : 'Team'}</Text><Text style={styles.arrow}>›</Text>
+            </View>
           </Pressable>
         )}
       />
@@ -88,6 +104,11 @@ const styles = StyleSheet.create({
   searchBox: { alignItems: 'center', backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderRadius: 12, borderWidth: 1, flexDirection: 'row', marginBottom: theme.spacing.md, paddingHorizontal: theme.spacing.md },
   searchIcon: { color: theme.colors.mutedText, fontSize: 24 },
   searchInput: { ...theme.typography.body, color: theme.colors.text, flex: 1, height: 48, marginLeft: theme.spacing.sm },
+  filters: { gap: theme.spacing.sm, paddingBottom: theme.spacing.sm },
+  filter: { borderColor: theme.colors.border, borderRadius: 16, borderWidth: 1, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.xs },
+  activeFilter: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
+  filterText: { ...theme.typography.caption, color: theme.colors.mutedText, fontWeight: '600' },
+  activeFilterText: { color: theme.colors.surface },
   list: { paddingBottom: theme.spacing.xl },
   empty: { flex: 1 },
   row: { alignItems: 'center', backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderRadius: 14, borderWidth: 1, flexDirection: 'row', marginBottom: theme.spacing.sm, padding: theme.spacing.md },
@@ -98,6 +119,7 @@ const styles = StyleSheet.create({
   name: { ...theme.typography.body, color: theme.colors.text, fontWeight: '700' },
   preview: { ...theme.typography.caption, color: theme.colors.mutedText, marginTop: 2 },
   meta: { alignItems: 'flex-end' },
+  favorite: { color: '#F79009', fontSize: 20, marginBottom: 2 },
   type: { ...theme.typography.caption, color: theme.colors.mutedText },
   arrow: { color: theme.colors.primary, fontSize: 24, marginTop: 2 },
 });
