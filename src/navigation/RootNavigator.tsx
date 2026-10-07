@@ -7,6 +7,7 @@ import { PlaceholderScreen } from '../screens/PlaceholderScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { ConversationsScreen } from '../screens/ConversationsScreen';
 import { ConversationDetailScreen } from '../screens/ConversationDetailScreen';
+import { ChannelInfoScreen } from '../screens/ChannelInfoScreen';
 import { NotificationsScreen } from '../screens/NotificationsScreen';
 import { HomeScreen } from '../screens/HomeScreen';
 import { FeatureListScreen } from '../screens/FeatureListScreen';
@@ -36,6 +37,7 @@ function AppNavigator(): React.JSX.Element {
       <AppStack.Screen name="ProjectDetail" component={ProjectDetailScreen} options={({ route }) => ({ title: route.params.title })} />
       <AppStack.Screen name="Conversations" component={ConversationsScreen} options={{ title: 'Conversations' }} />
       <AppStack.Screen name="ConversationDetail" component={ConversationDetailScreen} options={({ route }) => ({ title: route.params.title })} />
+      <AppStack.Screen name="ChannelInfo" component={ChannelInfoScreen} options={{ title: 'Chat info' }} />
       <AppStack.Screen name="Notifications" component={NotificationsScreen} />
       <AppStack.Screen name="Profile">
         {() => <ProfileScreen />}

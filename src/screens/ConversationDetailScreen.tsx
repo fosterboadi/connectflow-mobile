@@ -23,7 +23,7 @@ function isNewMessageDay(current: Message, previous?: Message): boolean {
   return !previous || new Date(current.created_at).toDateString() !== new Date(previous.created_at).toDateString();
 }
 
-export function ConversationDetailScreen({ route }: Props): React.JSX.Element {
+export function ConversationDetailScreen({ route, navigation }: Props): React.JSX.Element {
   const { channelId } = route.params;
   const { user } = useAuth();
   const [messages, setMessages] = useState<Message[]>([]);
@@ -123,7 +123,7 @@ export function ConversationDetailScreen({ route }: Props): React.JSX.Element {
       <Screen>
         <View style={styles.channelHeader}>
           <View style={styles.channelBadge}><Text style={styles.channelBadgeText}>#</Text></View>
-          <View style={styles.channelCopy}><Text style={styles.channelTitle}>{route.params.title}</Text><Text style={styles.channelSubtitle}>Project channel</Text></View>
+          <Pressable accessibilityRole="button" onPress={() => navigation.navigate('ChannelInfo', { channelId, title: route.params.title })} style={styles.channelCopy}><Text style={styles.channelTitle}>{route.params.title}</Text><Text style={styles.channelSubtitle}>Project channel · Tap for chat info</Text></Pressable>
           <Pressable accessibilityLabel="Search messages" onPress={() => { setSearchOpen((current) => !current); if (searchOpen) setSearchQuery(''); }}><Text style={styles.headerAction}>⌕</Text></Pressable>
         </View>
         <View style={styles.statusBar}>

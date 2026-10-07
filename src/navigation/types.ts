@@ -7,6 +7,7 @@ export type AppStackParamList = {
   ProjectDetail: { projectId: string; title: string };
   Conversations: undefined;
   ConversationDetail: { channelId: string; title: string };
+  ChannelInfo: { channelId: string; title: string };
   Notifications: undefined;
   Profile: undefined;
   Settings: undefined;

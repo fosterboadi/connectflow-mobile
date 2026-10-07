@@ -5,6 +5,7 @@ This document describes the backend work required to connect the current Connect
 The mobile app already provides the user interface for:
 
 - Channel browsing, search, filtering, and session favorites
+- Channel info with overview, members, shared media, files, links, notification controls, and chat export
 - Conversation-level message search
 - Message sending
 - Threaded replies
@@ -16,6 +17,24 @@ The mobile app already provides the user interface for:
 - Pull-to-refresh
 
 The backend should make these features durable, permission-aware, and consistent across mobile and web clients.
+
+## Channel info and shared content
+
+The mobile channel-info screen is opened by tapping the channel name in a conversation. It currently reads the existing channel and message endpoints, derives shared links and attachments from message history, and uses the native share sheet for a text export.
+
+For a complete WhatsApp/Telegram-style info experience, add:
+
+```http
+GET   /api/v1/channels/{channel_id}/members/
+GET   /api/v1/channels/{channel_id}/shared/?type=media
+GET   /api/v1/channels/{channel_id}/shared/?type=files
+GET   /api/v1/channels/{channel_id}/shared/?type=links
+PATCH /api/v1/channels/{channel_id}/notification-settings/
+POST  /api/v1/channels/{channel_id}/exports/
+GET   /api/v1/channels/{channel_id}/exports/{export_id}/
+```
+
+Members should return display name, avatar, role, presence, and permissions without exposing private profile data. Shared-content endpoints should be cursor-paginated and permission-filtered. Export jobs should be asynchronous for large channels, support text-only and media-inclusive modes, enforce retention/access policy, and return a signed download URL rather than placing private content in logs or notifications.
 
 ## Current API assumptions
 
