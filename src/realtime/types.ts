@@ -11,12 +11,13 @@ export type ChatSocketEvent =
   | { type: 'error'; message: string };
 
 export type ChatSocketMessage = {
-  type: 'chat_message';
+  type: 'chat_message' | 'typing';
   message: string;
   message_type?: string;
   message_id?: string;
   parent_message_id?: string | null;
   timestamp?: string;
+  is_typing?: boolean;
 };
 
 export type ChatSocketOptions = {

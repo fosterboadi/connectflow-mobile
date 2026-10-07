@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { chatApi } from '../api';
@@ -17,6 +17,7 @@ export function ConversationsScreen({ navigation }: Props): React.JSX.Element {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
 
   const load = useCallback(async (refresh = false) => {
     setError(null);
@@ -33,21 +34,45 @@ export function ConversationsScreen({ navigation }: Props): React.JSX.Element {
   }, []);
 
   useEffect(() => { void load(); }, [load]);
+  const filteredChannels = useMemo(() => {
+    const normalizedQuery = query.trim().toLowerCase();
+    if (!normalizedQuery) return channels;
+    return channels.filter((channel) => `${channel.display_name || channel.name} ${channel.description}`.toLowerCase().includes(normalizedQuery));
+  }, [channels, query]);
   if (loading) return <Screen><StateView title="Loading conversations" loading /></Screen>;
   if (error) return <Screen><RetryState message={error} onRetry={() => void load()} /></Screen>;
 
   return (
     <Screen>
+      <View style={styles.header}>
+        <Text style={styles.eyebrow}>TEAM COMMUNICATION</Text>
+        <Text style={styles.title}>Conversations</Text>
+        <Text style={styles.subtitle}>Stay aligned with the people moving work forward.</Text>
+      </View>
+      <View style={styles.searchBox}>
+        <Text style={styles.searchIcon}>⌕</Text>
+        <TextInput
+          accessibilityLabel="Search conversations"
+          autoCapitalize="none"
+          clearButtonMode="while-editing"
+          onChangeText={setQuery}
+          placeholder="Search channels"
+          placeholderTextColor={theme.colors.mutedText}
+          style={styles.searchInput}
+          value={query}
+        />
+      </View>
       <FlatList
-        data={channels}
+        data={filteredChannels}
         keyExtractor={(item) => item.id}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} />}
-        ListEmptyComponent={<StateView title="No conversations yet" message="Your available channels will appear here." />}
+        contentContainerStyle={filteredChannels.length === 0 ? styles.empty : styles.list}
+        ListEmptyComponent={<StateView title={query ? 'No matching channels' : 'No conversations yet'} message={query ? 'Try another search term.' : 'Your available channels will appear here.'} />}
         renderItem={({ item }) => (
-          <Pressable onPress={() => navigation.navigate('ConversationDetail', { channelId: item.id, title: item.display_name || item.name })} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-            <View style={styles.avatar}><Text style={styles.avatarText}>{(item.display_name || item.name).slice(0, 1).toUpperCase()}</Text></View>
+          <Pressable accessibilityRole="button" onPress={() => navigation.navigate('ConversationDetail', { channelId: item.id, title: item.display_name || item.name })} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+            <View style={styles.avatar}><Text style={styles.avatarText}>#</Text></View>
             <View style={styles.copy}><Text style={styles.name}>{item.display_name || item.name}</Text><Text numberOfLines={1} style={styles.preview}>{item.description || `${item.member_count} members`}</Text></View>
-            <Text style={styles.type}>{item.channel_type.toLowerCase()}</Text>
+            <View style={styles.meta}><Text style={styles.type}>{item.is_private ? 'Private' : 'Team'}</Text><Text style={styles.arrow}>›</Text></View>
           </Pressable>
         )}
       />
@@ -56,12 +81,23 @@ export function ConversationsScreen({ navigation }: Props): React.JSX.Element {
 }
 
 const styles = StyleSheet.create({
-  row: { alignItems: 'center', backgroundColor: theme.colors.surface, borderBottomColor: theme.colors.border, borderBottomWidth: 1, flexDirection: 'row', padding: theme.spacing.md },
+  header: { marginBottom: theme.spacing.md },
+  eyebrow: { ...theme.typography.caption, color: theme.colors.primary, fontWeight: '700', letterSpacing: 1 },
+  title: { ...theme.typography.title, color: theme.colors.text, marginTop: theme.spacing.xs },
+  subtitle: { ...theme.typography.body, color: theme.colors.mutedText, marginTop: theme.spacing.xs },
+  searchBox: { alignItems: 'center', backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderRadius: 12, borderWidth: 1, flexDirection: 'row', marginBottom: theme.spacing.md, paddingHorizontal: theme.spacing.md },
+  searchIcon: { color: theme.colors.mutedText, fontSize: 24 },
+  searchInput: { ...theme.typography.body, color: theme.colors.text, flex: 1, height: 48, marginLeft: theme.spacing.sm },
+  list: { paddingBottom: theme.spacing.xl },
+  empty: { flex: 1 },
+  row: { alignItems: 'center', backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderRadius: 14, borderWidth: 1, flexDirection: 'row', marginBottom: theme.spacing.sm, padding: theme.spacing.md },
   pressed: { opacity: 0.75 },
-  avatar: { alignItems: 'center', backgroundColor: theme.colors.primary, borderRadius: 22, height: 44, justifyContent: 'center', width: 44 },
-  avatarText: { color: theme.colors.surface, fontWeight: '700' },
+  avatar: { alignItems: 'center', backgroundColor: '#E8F0FF', borderRadius: 22, height: 44, justifyContent: 'center', width: 44 },
+  avatarText: { color: theme.colors.primary, fontSize: 20, fontWeight: '700' },
   copy: { flex: 1, marginLeft: theme.spacing.md },
   name: { ...theme.typography.body, color: theme.colors.text, fontWeight: '700' },
   preview: { ...theme.typography.caption, color: theme.colors.mutedText, marginTop: 2 },
+  meta: { alignItems: 'flex-end' },
   type: { ...theme.typography.caption, color: theme.colors.mutedText },
+  arrow: { color: theme.colors.primary, fontSize: 24, marginTop: 2 },
 });

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { chatApi } from '../api';
@@ -8,17 +8,33 @@ import { Screen } from '../components/Screen';
 import { StateView } from '../components/StateView';
 import type { AppStackParamList } from '../navigation/types';
 import type { Message } from '../types/api';
+import { ChatSocket, socketEventToMessage, type ConnectionState } from '../realtime';
 import { theme } from '../theme';
+import { useAuth } from '../state/AuthContext';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'ConversationDetail'>;
 
 export function ConversationDetailScreen({ route }: Props): React.JSX.Element {
   const { channelId } = route.params;
+  const { user } = useAuth();
   const [messages, setMessages] = useState<Message[]>([]);
   const [content, setContent] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [connection, setConnection] = useState<ConnectionState>('idle');
+  const [typing, setTyping] = useState<string | null>(null);
+  const [replyTo, setReplyTo] = useState<Message | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [savedMessageIds, setSavedMessageIds] = useState<string[]>([]);
+  const socketRef = useRef<ChatSocket | null>(null);
+  const visibleMessages = useMemo(() => {
+    const normalizedQuery = searchQuery.trim().toLowerCase();
+    if (!normalizedQuery) return messages;
+    return messages.filter((message) => `${message.content} ${message.sender_details.full_name} ${message.sender_details.username}`.toLowerCase().includes(normalizedQuery));
+  }, [messages, searchQuery]);
 
   const load = useCallback(async () => {
     setError(null);
@@ -29,17 +45,65 @@ export function ConversationDetailScreen({ route }: Props): React.JSX.Element {
 
   useEffect(() => { void load(); }, [load]);
 
+  useEffect(() => {
+    const socket = new ChatSocket({
+      channelId,
+      onStateChange: setConnection,
+      onEvent: (event) => {
+        if (event.type === 'chat_message') {
+          setMessages((current) => current.some((message) => message.id === event.message_id) ? current : [...current, socketEventToMessage(event, channelId)]);
+        } else if (event.type === 'message_update') {
+          setMessages((current) => current.map((message) => message.id === event.message_id ? { ...message, content: event.message } : message));
+        } else if (event.type === 'message_deleted') {
+          setMessages((current) => current.map((message) => message.id === event.message_id ? { ...message, is_deleted: true } : message));
+        } else if (event.type === 'typing' && String(event.sender_id) !== String(user?.id)) {
+          setTyping(event.is_typing ? event.sender_name : null);
+        }
+      },
+    });
+    socketRef.current = socket;
+    socket.connect();
+    return () => {
+      socket.close();
+      socketRef.current = null;
+    };
+  }, [channelId, user?.id]);
+
   async function send(): Promise<void> {
     const trimmed = content.trim();
     if (!trimmed || sending) return;
     setSending(true);
     try {
-      const message = await chatApi.sendMessage(channelId, trimmed);
-      setMessages((current) => [...current, message]);
+      const message = await chatApi.sendMessage(channelId, trimmed, replyTo?.id ?? null);
+      setMessages((current) => current.some((item) => item.id === message.id) ? current : [...current, message]);
       setContent('');
+      setReplyTo(null);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Unable to send message.');
     } finally { setSending(false); }
+  }
+
+  function updateContent(value: string): void {
+    setContent(value);
+    socketRef.current?.send({ type: 'typing', message: '', is_typing: value.trim().length > 0 });
+  }
+
+  function showMessageActions(message: Message): void {
+    const isSaved = savedMessageIds.includes(message.id);
+    Alert.alert(
+      message.sender_details.full_name || message.sender_details.username,
+      message.is_deleted ? 'This message was deleted.' : message.content,
+      [
+        { text: 'Reply', onPress: () => setReplyTo(message) },
+        { text: isSaved ? 'Remove from follow-up' : 'Save for follow-up', onPress: () => setSavedMessageIds((current) => isSaved ? current.filter((id) => id !== message.id) : [...current, message.id]) },
+        { text: 'Cancel', style: 'cancel' },
+      ],
+    );
+  }
+
+  async function refresh(): Promise<void> {
+    setRefreshing(true);
+    try { await load(); } finally { setRefreshing(false); }
   }
 
   if (loading) return <Screen><StateView title="Loading messages" loading /></Screen>;
@@ -48,23 +112,54 @@ export function ConversationDetailScreen({ route }: Props): React.JSX.Element {
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.keyboard}>
       <Screen>
+        <View style={styles.statusBar}>
+          <View style={[styles.statusDot, connection === 'connected' && styles.connectedDot]} />
+          <Text style={styles.statusText}>{connection === 'connected' ? 'Live conversation' : connection === 'reconnecting' || connection === 'connecting' ? 'Connecting…' : 'Offline mode'}</Text>
+          {connection === 'connecting' || connection === 'reconnecting' ? <ActivityIndicator color={theme.colors.primary} size="small" /> : null}
+          <Pressable accessibilityLabel={searchOpen ? 'Close message search' : 'Search messages'} onPress={() => { setSearchOpen((current) => !current); if (searchOpen) setSearchQuery(''); }}>
+            <Text style={styles.searchButton}>{searchOpen ? '×' : '⌕'}</Text>
+          </Pressable>
+        </View>
+        {searchOpen ? (
+          <View style={styles.messageSearch}>
+            <TextInput accessibilityLabel="Search messages in this conversation" autoCapitalize="none" onChangeText={setSearchQuery} placeholder="Search this conversation" placeholderTextColor={theme.colors.mutedText} style={styles.messageSearchInput} value={searchQuery} />
+            {searchQuery ? <Text style={styles.resultCount}>{visibleMessages.length}</Text> : null}
+          </View>
+        ) : null}
         <FlatList
-          data={messages}
+          data={visibleMessages}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={messages.length === 0 ? styles.empty : undefined}
-          ListEmptyComponent={<StateView title="No messages yet" message="Start the conversation." />}
+          contentContainerStyle={messages.length === 0 ? styles.empty : styles.messages}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
+          ListEmptyComponent={<StateView title={searchQuery ? 'No matching messages' : 'No messages yet'} message={searchQuery ? 'Try another word or teammate name.' : 'Start the conversation.'} />}
           renderItem={({ item }) => (
-            <View style={styles.message}>
-              <Text style={styles.sender}>{item.sender_details.full_name || item.sender_details.username}</Text>
-              <Text style={styles.content}>{item.is_deleted ? 'This message was deleted.' : item.content}</Text>
-              <Text style={styles.time}>{new Date(item.created_at).toLocaleString()}</Text>
-            </View>
+            <Pressable onLongPress={() => showMessageActions(item)} style={({ pressed }) => [styles.messageRow, pressed && styles.messagePressed]}>
+              <View style={[styles.message, String(item.sender) === String(user?.id) && styles.ownMessage]}>
+                <View style={styles.messageHeader}>
+                  <Text style={[styles.sender, String(item.sender) === String(user?.id) && styles.ownSender]}>{String(item.sender) === String(user?.id) ? 'You' : item.sender_details.full_name || item.sender_details.username}</Text>
+                  <Text style={styles.time}>{new Date(item.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</Text>
+                </View>
+                {item.parent_details ? <Text numberOfLines={1} style={styles.replyPreview}>Replying to {item.parent_details.sender_name}: {item.parent_details.content}</Text> : null}
+                <Text style={[styles.content, String(item.sender) === String(user?.id) && styles.ownContent]}>{item.is_deleted ? 'This message was deleted.' : item.content}</Text>
+                {item.reactions.length > 0 ? <View style={styles.reactions}>{item.reactions.map((reaction) => <View key={reaction.id} style={styles.reaction}><Text style={styles.reactionText}>{reaction.emoji} {reaction.username}</Text></View>)}</View> : null}
+                {savedMessageIds.includes(item.id) ? <Text style={styles.savedLabel}>Saved for follow-up</Text> : null}
+                <Text style={styles.replyHint}>Hold to reply</Text>
+              </View>
+            </Pressable>
           )}
         />
+        {typing ? <Text style={styles.typing}>{typing} is typing…</Text> : null}
+        {replyTo ? (
+          <View style={styles.replyBar}>
+            <View style={styles.replyAccent} />
+            <View style={styles.replyCopy}><Text style={styles.replyLabel}>Replying to {replyTo.sender_details.full_name || replyTo.sender_details.username}</Text><Text numberOfLines={1} style={styles.replyText}>{replyTo.content}</Text></View>
+            <Pressable accessibilityLabel="Cancel reply" onPress={() => setReplyTo(null)}><Text style={styles.cancel}>×</Text></Pressable>
+          </View>
+        ) : null}
         <View style={styles.composer}>
-          <TextInput editable={!sending} multiline placeholder="Write a message..." value={content} onChangeText={setContent} style={styles.input} />
+          <TextInput accessibilityLabel="Message" editable={!sending} multiline onChangeText={updateContent} placeholder="Share an update with your team..." placeholderTextColor={theme.colors.mutedText} value={content} style={styles.input} />
           <Pressable disabled={sending || !content.trim()} onPress={() => void send()} style={({ pressed }) => [styles.send, pressed && styles.pressed, (!content.trim() || sending) && styles.disabled]}>
-            <Text style={styles.sendText}>Send</Text>
+            <Text style={styles.sendText}>{sending ? '…' : '↑'}</Text>
           </Pressable>
         </View>
       </Screen>
@@ -75,14 +170,42 @@ export function ConversationDetailScreen({ route }: Props): React.JSX.Element {
 const styles = StyleSheet.create({
   keyboard: { flex: 1 },
   empty: { flex: 1 },
-  message: { backgroundColor: theme.colors.surface, borderRadius: 10, marginBottom: theme.spacing.sm, padding: theme.spacing.md },
+  statusBar: { alignItems: 'center', flexDirection: 'row', gap: theme.spacing.xs, paddingBottom: theme.spacing.sm },
+  statusDot: { backgroundColor: theme.colors.disabled, borderRadius: 4, height: 8, width: 8 },
+  connectedDot: { backgroundColor: '#12B76A' },
+  statusText: { ...theme.typography.caption, color: theme.colors.mutedText, flex: 1 },
+  searchButton: { color: theme.colors.primary, fontSize: 24, paddingLeft: theme.spacing.sm },
+  messageSearch: { alignItems: 'center', backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderRadius: 10, borderWidth: 1, flexDirection: 'row', marginBottom: theme.spacing.sm, paddingHorizontal: theme.spacing.sm },
+  messageSearchInput: { ...theme.typography.body, color: theme.colors.text, flex: 1, height: 44 },
+  resultCount: { ...theme.typography.caption, color: theme.colors.mutedText, paddingHorizontal: theme.spacing.xs },
+  messages: { paddingBottom: theme.spacing.sm },
+  messageRow: { alignItems: 'flex-start', marginBottom: theme.spacing.sm },
+  messagePressed: { opacity: 0.8 },
+  message: { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderRadius: 16, borderTopLeftRadius: 4, borderWidth: 1, maxWidth: '88%', padding: theme.spacing.md },
+  ownMessage: { alignSelf: 'flex-end', backgroundColor: theme.colors.primary, borderColor: theme.colors.primary, borderTopLeftRadius: 16, borderTopRightRadius: 4 },
+  messageHeader: { alignItems: 'center', flexDirection: 'row', gap: theme.spacing.sm },
   sender: { ...theme.typography.caption, color: theme.colors.primary, fontWeight: '700' },
+  ownSender: { color: '#DCE8FF' },
   content: { ...theme.typography.body, color: theme.colors.text, marginTop: theme.spacing.xs },
-  time: { ...theme.typography.caption, color: theme.colors.mutedText, marginTop: theme.spacing.xs },
-  composer: { alignItems: 'flex-end', flexDirection: 'row', gap: theme.spacing.sm, paddingTop: theme.spacing.sm },
-  input: { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderRadius: 8, borderWidth: 1, color: theme.colors.text, flex: 1, maxHeight: 100, padding: theme.spacing.sm },
-  send: { backgroundColor: theme.colors.primary, borderRadius: 8, padding: theme.spacing.sm },
+  ownContent: { color: theme.colors.surface },
+  time: { ...theme.typography.caption, color: theme.colors.mutedText },
+  replyHint: { ...theme.typography.caption, color: theme.colors.mutedText, fontSize: 11, marginTop: theme.spacing.xs, opacity: 0.7 },
+  reactions: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.xs, marginTop: theme.spacing.sm },
+  reaction: { backgroundColor: '#F2F4F7', borderRadius: 12, paddingHorizontal: theme.spacing.sm, paddingVertical: 2 },
+  reactionText: { ...theme.typography.caption, color: theme.colors.mutedText, fontSize: 11 },
+  savedLabel: { ...theme.typography.caption, color: theme.colors.primary, fontSize: 11, fontWeight: '700', marginTop: theme.spacing.xs },
+  replyPreview: { ...theme.typography.caption, borderLeftColor: theme.colors.primary, borderLeftWidth: 2, color: theme.colors.mutedText, marginTop: theme.spacing.sm, paddingLeft: theme.spacing.sm },
+  typing: { ...theme.typography.caption, color: theme.colors.mutedText, fontStyle: 'italic', paddingBottom: theme.spacing.xs },
+  replyBar: { alignItems: 'center', backgroundColor: '#EEF4FF', borderRadius: 10, flexDirection: 'row', marginBottom: theme.spacing.xs, padding: theme.spacing.sm },
+  replyAccent: { backgroundColor: theme.colors.primary, borderRadius: 2, height: 32, width: 3 },
+  replyCopy: { flex: 1, marginLeft: theme.spacing.sm },
+  replyLabel: { ...theme.typography.caption, color: theme.colors.primary, fontWeight: '700' },
+  replyText: { ...theme.typography.caption, color: theme.colors.mutedText, marginTop: 2 },
+  cancel: { color: theme.colors.mutedText, fontSize: 24, paddingHorizontal: theme.spacing.xs },
+  composer: { alignItems: 'flex-end', borderTopColor: theme.colors.border, borderTopWidth: 1, flexDirection: 'row', gap: theme.spacing.sm, paddingTop: theme.spacing.sm },
+  input: { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderRadius: 18, borderWidth: 1, color: theme.colors.text, flex: 1, maxHeight: 120, minHeight: 44, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.sm },
+  send: { alignItems: 'center', backgroundColor: theme.colors.primary, borderRadius: 22, height: 44, justifyContent: 'center', width: 44 },
   pressed: { opacity: 0.8 },
   disabled: { backgroundColor: theme.colors.disabled },
-  sendText: { color: theme.colors.surface, fontWeight: '700' },
+  sendText: { color: theme.colors.surface, fontSize: 22, fontWeight: '700' },
 });

@@ -13,8 +13,8 @@ export const chatApi = {
     return collectionResults(await apiClient.get<Collection<Message>>(`channels/${channelId}/messages/`));
   },
 
-  sendMessage(channelId: string, content: string): Promise<Message> {
-    return apiClient.post<Message>('messages/', { channel: channelId, content, message_type: 'TEXT' });
+  sendMessage(channelId: string, content: string, parentMessageId: string | null = null): Promise<Message> {
+    return apiClient.post<Message>('messages/', { channel: channelId, content, message_type: 'TEXT', parent_message: parentMessageId });
   },
 };
 
