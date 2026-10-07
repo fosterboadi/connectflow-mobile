@@ -80,16 +80,19 @@ export function ConversationsScreen({ navigation }: Props): React.JSX.Element {
         contentContainerStyle={filteredChannels.length === 0 ? styles.empty : styles.list}
         ListEmptyComponent={<StateView title={query ? 'No matching channels' : 'No conversations yet'} message={query ? 'Try another search term.' : 'Your available channels will appear here.'} />}
         renderItem={({ item }) => (
-          <Pressable accessibilityRole="button" onPress={() => navigation.navigate('ConversationDetail', { channelId: item.id, title: item.display_name || item.name })} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-            <View style={styles.avatar}><Text style={styles.avatarText}>#</Text></View>
-            <View style={styles.copy}><Text style={styles.name}>{item.display_name || item.name}</Text><Text numberOfLines={1} style={styles.preview}>{item.description || `${item.member_count} members`}</Text></View>
+          <View style={styles.row}>
+            <Pressable accessibilityRole="button" onPress={() => navigation.navigate('ConversationDetail', { channelId: item.id, title: item.display_name || item.name })} style={({ pressed }) => [styles.rowMain, pressed && styles.pressed]}>
+              <View style={styles.avatar}><Text style={styles.avatarText}>#</Text></View>
+              <View style={styles.copy}><Text style={styles.name}>{item.display_name || item.name}</Text><Text numberOfLines={1} style={styles.preview}>{item.description || `${item.member_count} members`}</Text></View>
+              <Text style={styles.arrow}>›</Text>
+            </Pressable>
             <View style={styles.meta}>
               <Pressable accessibilityLabel={favoriteIds.includes(item.id) ? 'Remove channel from favorites' : 'Add channel to favorites'} onPress={() => setFavoriteIds((current) => current.includes(item.id) ? current.filter((id) => id !== item.id) : [...current, item.id])}>
                 <Text style={styles.favorite}>{favoriteIds.includes(item.id) ? '★' : '☆'}</Text>
               </Pressable>
-              <Text style={styles.type}>{item.is_private ? 'Private' : 'Team'}</Text><Text style={styles.arrow}>›</Text>
+              <Text style={styles.type}>{item.is_private ? 'Private' : 'Team'}</Text>
             </View>
-          </Pressable>
+          </View>
         )}
       />
     </Screen>
@@ -111,7 +114,8 @@ const styles = StyleSheet.create({
   activeFilterText: { color: theme.colors.surface },
   list: { paddingBottom: theme.spacing.xl },
   empty: { flex: 1 },
-  row: { alignItems: 'center', backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderRadius: 14, borderWidth: 1, flexDirection: 'row', marginBottom: theme.spacing.sm, padding: theme.spacing.md },
+  row: { alignItems: 'center', backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderRadius: 14, borderWidth: 1, flexDirection: 'row', marginBottom: theme.spacing.sm, padding: theme.spacing.sm },
+  rowMain: { alignItems: 'center', flex: 1, flexDirection: 'row', minHeight: 58, paddingLeft: theme.spacing.xs },
   pressed: { opacity: 0.75 },
   avatar: { alignItems: 'center', backgroundColor: '#E8F0FF', borderRadius: 22, height: 44, justifyContent: 'center', width: 44 },
   avatarText: { color: theme.colors.primary, fontSize: 20, fontWeight: '700' },
