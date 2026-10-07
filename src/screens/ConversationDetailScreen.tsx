@@ -201,7 +201,7 @@ const styles = StyleSheet.create({
   time: { ...theme.typography.caption, color: theme.colors.mutedText },
   replyHint: { ...theme.typography.caption, color: theme.colors.mutedText, fontSize: 11, marginTop: theme.spacing.xs, opacity: 0.7 },
   reactions: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.xs, marginTop: theme.spacing.sm },
-  reaction: { backgroundColor: '#F2F4F7', borderRadius: 12, paddingHorizontal: theme.spacing.sm, paddingVertical: 2 },
+  reaction: { backgroundColor: '#E5EAF1', borderColor: theme.colors.border, borderRadius: 12, borderWidth: 1, paddingHorizontal: theme.spacing.sm, paddingVertical: 2 },
   reactionText: { ...theme.typography.caption, color: theme.colors.mutedText, fontSize: 11 },
   savedLabel: { ...theme.typography.caption, color: theme.colors.primary, fontSize: 11, fontWeight: '700', marginTop: theme.spacing.xs },
   replyPreview: { ...theme.typography.caption, borderLeftColor: theme.colors.primary, borderLeftWidth: 2, color: theme.colors.mutedText, marginTop: theme.spacing.sm, paddingLeft: theme.spacing.sm },

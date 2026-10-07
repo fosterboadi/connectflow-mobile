@@ -2,14 +2,14 @@ import type { StatusBarStyle } from 'expo-status-bar';
 
 export const theme = {
   colors: {
-    background: '#F7F9FC',
+    background: '#E8EDF4',
     surface: '#FFFFFF',
     text: '#172033',
-    mutedText: '#667085',
+    mutedText: '#475467',
     primary: '#2563EB',
-    border: '#E4E7EC',
+    border: '#C7D0DC',
     danger: '#D92D20',
-    disabled: '#98A2B3',
+    disabled: '#667085',
   },
   spacing: { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 },
   typography: {
