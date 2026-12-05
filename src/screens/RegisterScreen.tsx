@@ -41,15 +41,15 @@ export function RegisterScreen(): React.JSX.Element {
   }
 
   return (
-    <Screen>
+    <Screen scroll>
       <View style={styles.container}>
         <Text style={styles.title}>Create your ConnectFlow account</Text>
         <Text style={styles.subtitle}>A verification email will be sent after registration.</Text>
-        <TextInput autoCapitalize="none" autoComplete="email" keyboardType="email-address" placeholder="Email" value={email} onChangeText={setEmail} style={styles.input} />
-        <TextInput autoCapitalize="none" autoComplete="new-password" placeholder="Password" secureTextEntry value={password} onChangeText={setPassword} style={styles.input} />
-        <TextInput autoCapitalize="none" autoComplete="new-password" placeholder="Confirm password" secureTextEntry value={confirmation} onChangeText={setConfirmation} style={styles.input} />
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-        {notice ? <Text style={styles.notice}>{notice}</Text> : null}
+        <TextInput accessibilityLabel="Email" autoCapitalize="none" autoComplete="email" keyboardType="email-address" placeholder="Email" value={email} onChangeText={setEmail} style={styles.input} />
+        <TextInput accessibilityLabel="Password" autoCapitalize="none" autoComplete="new-password" placeholder="Password" secureTextEntry value={password} onChangeText={setPassword} style={styles.input} />
+        <TextInput accessibilityLabel="Confirm password" autoCapitalize="none" autoComplete="new-password" placeholder="Confirm password" secureTextEntry value={confirmation} onChangeText={setConfirmation} style={styles.input} />
+        {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+        {notice ? <Text accessibilityLiveRegion="polite" style={styles.notice}>{notice}</Text> : null}
         <Pressable disabled={isSubmitting} onPress={() => void submit()} style={({ pressed }) => [styles.button, pressed && styles.pressed, isSubmitting && styles.disabled]}>
           <Text style={styles.buttonText}>{isSubmitting ? 'Creating account...' : 'Create account'}</Text>
         </Pressable>
