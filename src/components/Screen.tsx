@@ -21,6 +21,6 @@ export function Screen({ children, scroll = false }: PropsWithChildren<{ scroll?
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: theme.colors.background },
   fill: { flex: 1 },
-  scrollContent: { flexGrow: 1, padding: theme.spacing.lg },
-  content: { flex: 1, padding: theme.spacing.lg },
+  scrollContent: { flexGrow: 1, padding: theme.spacing.md },
+  content: { flex: 1, width: '100%', maxWidth: 1080, alignSelf: 'center', padding: theme.spacing.md },
 });
