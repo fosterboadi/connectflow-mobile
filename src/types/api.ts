@@ -54,6 +54,7 @@ export type Message = {
   parent_details: { id: string; sender_name: string; content: string } | null;
   created_at: string;
   is_deleted: boolean;
+  is_starred?: boolean;
   attachments: { id: string; url: string; is_image: boolean; is_video: boolean }[];
   reactions: { id: string; emoji: string; username: string }[];
 };

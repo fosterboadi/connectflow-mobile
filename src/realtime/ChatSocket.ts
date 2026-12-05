@@ -1,3 +1,4 @@
+import { chatApi } from '../api';
 import { env } from '../config';
 import { parseChatSocketEvent, type ChatSocketMessage, type ChatSocketOptions, type ConnectionState } from './types';
 
@@ -9,6 +10,8 @@ export class ChatSocket {
   private socket: WebSocket | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private reconnectAttempts = 0;
+  private connecting = false;
+  private generation = 0;
   private manuallyClosed = false;
   private state: ConnectionState = 'idle';
 
@@ -16,7 +19,9 @@ export class ChatSocket {
     this.options = options;
   }
 
-  connect(): void {
+  async connect(): Promise<void> {
+    if (this.connecting || this.reconnectTimer) return;
+    if (this.reconnectAttempts >= (this.options.maxReconnectAttempts ?? 8)) this.reconnectAttempts = 0;
     if (this.socket && (this.socket.readyState === WebSocket.OPEN || this.socket.readyState === WebSocket.CONNECTING)) return;
     if (!env.wsUrl) {
       this.setState('error');
@@ -24,15 +29,32 @@ export class ChatSocket {
     }
     this.manuallyClosed = false;
     this.setState(this.reconnectAttempts > 0 ? 'reconnecting' : 'connecting');
-    this.socket = new WebSocket(`${env.wsUrl}/ws/chat/${encodeURIComponent(this.options.channelId)}/`);
-    this.socket.onopen = () => {
+    const generation = this.generation;
+    this.connecting = true;
+    let socket: WebSocket;
+    try {
+      const { protocol } = await chatApi.getSocketTicket(this.options.channelId);
+      if (generation !== this.generation) return;
+      socket = new WebSocket(`${env.wsUrl}/ws/chat/${encodeURIComponent(this.options.channelId)}/`, protocol);
+    } catch {
+      if (generation !== this.generation) return;
+      this.setState('error');
+      this.scheduleReconnect();
+      return;
+    } finally {
+      if (generation === this.generation) this.connecting = false;
+    }
+    this.socket = socket;
+    socket.onopen = () => {
+      if (this.socket !== socket) return;
       this.reconnectAttempts = 0;
       this.setState('connected');
     };
-    this.socket.onmessage = (message) => {
+    socket.onmessage = (message) => {
+      if (this.socket !== socket) return;
       const event = parseChatSocketEvent(String(message.data));
       if (!event) return;
-      const eventId = 'message_id' in event ? event.message_id : undefined;
+      const eventId = event.type === 'chat_message' ? event.message_id : undefined;
       if (eventId && this.seenEventIds.has(eventId)) return;
       if (eventId) {
         this.seenEventIds.add(eventId);
@@ -40,8 +62,11 @@ export class ChatSocket {
       }
       this.options.onEvent(event);
     };
-    this.socket.onerror = () => this.setState('error');
-    this.socket.onclose = () => {
+    socket.onerror = () => {
+      if (this.socket === socket) this.setState('error');
+    };
+    socket.onclose = () => {
+      if (this.socket !== socket) return;
       this.socket = null;
       if (!this.manuallyClosed) this.scheduleReconnect();
       else this.setState('disconnected');
@@ -56,6 +81,8 @@ export class ChatSocket {
 
   close(): void {
     this.manuallyClosed = true;
+    this.generation += 1;
+    this.connecting = false;
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     this.reconnectTimer = null;
     this.socket?.close();
@@ -73,7 +100,7 @@ export class ChatSocket {
     this.reconnectAttempts += 1;
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
-      this.connect();
+      void this.connect();
     }, delay);
   }
 

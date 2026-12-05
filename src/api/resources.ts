@@ -5,16 +5,32 @@ import { collectionResults } from './response';
 type Collection<T> = T[] | { results: T[] };
 
 export const chatApi = {
+  getSocketTicket(channelId: string): Promise<{ protocol: string }> {
+    return apiClient.post(`channels/${encodeURIComponent(channelId)}/socket-ticket/`);
+  },
+
   async listChannels(): Promise<Channel[]> {
     return collectionResults(await apiClient.get<Collection<Channel>>('channels/'));
   },
 
-  async listMessages(channelId: string): Promise<Message[]> {
-    return collectionResults(await apiClient.get<Collection<Message>>(`channels/${channelId}/messages/`));
+  getChannel(channelId: string): Promise<Channel> {
+    return apiClient.get<Channel>(`channels/${encodeURIComponent(channelId)}/`);
   },
 
-  sendMessage(channelId: string, content: string, parentMessageId: string | null = null): Promise<Message> {
-    return apiClient.post<Message>('messages/', { channel: channelId, content, message_type: 'TEXT', parent_message: parentMessageId });
+  async listMessages(channelId: string): Promise<Message[]> {
+    return collectionResults(await apiClient.get<Collection<Message>>(`channels/${encodeURIComponent(channelId)}/messages/?include_replies=true`));
+  },
+
+  markChannelRead(channelId: string, messageId: string): Promise<void> {
+    return apiClient.post<void>(`channels/${encodeURIComponent(channelId)}/mark_read/`, { message_id: messageId });
+  },
+
+  toggleSavedMessage(messageId: string): Promise<{ is_starred: boolean }> {
+    return apiClient.post(`messages/${encodeURIComponent(messageId)}/star/`);
+  },
+
+  sendMessage(channelId: string, content: string, parentMessageId: string | null = null, clientMessageId?: string): Promise<Message> {
+    return apiClient.post<Message>('messages/', { channel: channelId, content, message_type: 'TEXT', parent_message: parentMessageId, client_message_id: clientMessageId });
   },
 };
 

@@ -31,6 +31,9 @@ export function parseChatSocketEvent(value: string): ChatSocketEvent | null {
   try {
     const parsed: unknown = JSON.parse(value);
     if (parsed === null || typeof parsed !== 'object' || typeof (parsed as { type?: unknown }).type !== 'string') return null;
+    if ((parsed as { type: string }).type === 'message_delete') {
+      return { ...parsed, type: 'message_deleted' } as ChatSocketEvent;
+    }
     return parsed as ChatSocketEvent;
   } catch {
     return null;

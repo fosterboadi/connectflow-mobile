@@ -1,5 +1,9 @@
+import Feather from '@expo/vector-icons/Feather';
+import { Platform, Pressable } from 'react-native';
+import { CommonActions, StackActions } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { Pressable, Text } from 'react-native';
+import { featureCatalog } from '../features/catalog';
+import { WorkspaceNavigation } from './WorkspaceNavigation';
 
 import { LoginScreen } from '../screens/LoginScreen';
 import { RegisterScreen } from '../screens/RegisterScreen';
@@ -13,6 +17,7 @@ import { HomeScreen } from '../screens/HomeScreen';
 import { FeatureListScreen } from '../screens/FeatureListScreen';
 import { ProjectDetailScreen } from '../screens/ProjectDetailScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
+import { FavoriteChannelsProvider } from '../state/FavoriteChannels';
 import { useAuth } from '../state/AuthContext';
 import { theme } from '../theme';
 import type { AppStackParamList, AuthStackParamList } from './types';
@@ -20,10 +25,34 @@ import type { AppStackParamList, AuthStackParamList } from './types';
 const AuthStack = createNativeStackNavigator<AuthStackParamList>();
 const AppStack = createNativeStackNavigator<AppStackParamList>();
 
+function releaseWebFocus(): void {
+  if (Platform.OS === 'web' && document.activeElement instanceof HTMLElement) document.activeElement.blur();
+}
+
+function webBackButton(goBack: () => void) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={() => { releaseWebFocus(); goBack(); }}
+      style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
+      <Feather name="arrow-left" color={theme.colors.ink} size={21} />
+    </Pressable>
+  );
+}
+
+const webScreenOptions = Platform.OS === 'web' ? {
+  headerBackVisible: false,
+} : {};
+
 function AuthNavigator(): React.JSX.Element {
   return (
-    <AuthStack.Navigator>
-      <AuthStack.Screen name="Login" component={LoginScreen} options={{ title: 'Sign in' }} />
+    <AuthStack.Navigator
+      screenListeners={{ blur: releaseWebFocus }}
+      screenOptions={({ navigation }) => ({
+        ...webScreenOptions,
+        headerLeft: Platform.OS === 'web' && navigation.canGoBack() ? () => webBackButton(navigation.goBack) : undefined,
+        headerStyle: { backgroundColor: theme.colors.background }, headerTintColor: theme.colors.ink, headerShadowVisible: false,
+      })}
+    >
+      <AuthStack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />
       <AuthStack.Screen name="Register" component={RegisterScreen} options={{ title: 'Create account' }} />
     </AuthStack.Navigator>
   );
@@ -31,12 +60,33 @@ function AuthNavigator(): React.JSX.Element {
 
 function AppNavigator(): React.JSX.Element {
   return (
-    <AppStack.Navigator>
-      <AppStack.Screen name="Home" component={HomeScreen} options={({ navigation }) => ({ title: 'Workspace', headerRight: () => <Pressable accessibilityLabel="Open settings" accessibilityRole="button" onPress={() => navigation.navigate('Settings')}><Text style={{ color: theme.colors.primary, fontSize: 22 }}>⚙</Text></Pressable> })} />
-      <AppStack.Screen name="FeatureList" component={FeatureListScreen} options={({ route }) => ({ title: route.params.featureKey })} />
+    <AppStack.Navigator
+      initialRouteName="Conversations"
+      screenListeners={{ blur: releaseWebFocus }}
+      screenOptions={({ navigation }) => ({
+        ...webScreenOptions,
+        headerLeft: Platform.OS === 'web' && navigation.canGoBack() ? () => webBackButton(navigation.goBack) : undefined,
+        headerStyle: { backgroundColor: theme.colors.surface }, headerTintColor: theme.colors.ink,
+        headerTitleStyle: { fontWeight: '700' }, headerShadowVisible: false, contentStyle: { backgroundColor: theme.colors.background },
+      })}
+      screenLayout={({ children, navigation, route }) => (
+        <WorkspaceNavigation
+          onNavigate={(target) => navigation.dispatch(CommonActions.navigate(target))}
+          onOpenChannel={(channelId, title) => {
+            if (route.name === 'ConversationDetail' && route.params.channelId !== channelId) {
+              navigation.dispatch(StackActions.replace('ConversationDetail', { channelId, title }));
+            }
+          }}
+          channelId={route.name === 'ConversationDetail' ? route.params.channelId : undefined}
+          route={route.name}
+        >{children}</WorkspaceNavigation>
+      )}
+    >
+      <AppStack.Screen name="Conversations" component={ConversationsScreen} options={{ headerShown: false }} />
+      <AppStack.Screen name="Home" component={HomeScreen} options={{ headerShown: false }} />
+      <AppStack.Screen name="FeatureList" component={FeatureListScreen} options={({ route }) => ({ title: featureCatalog.find(item => item.key === route.params.featureKey)?.title ?? 'Workspace' })} />
       <AppStack.Screen name="ProjectDetail" component={ProjectDetailScreen} options={({ route }) => ({ title: route.params.title })} />
-      <AppStack.Screen name="Conversations" component={ConversationsScreen} options={{ title: 'Conversations' }} />
-      <AppStack.Screen name="ConversationDetail" component={ConversationDetailScreen} options={({ route }) => ({ title: route.params.title })} />
+      <AppStack.Screen name="ConversationDetail" component={ConversationDetailScreen} options={{ title: 'Conversation' }} />
       <AppStack.Screen name="ChannelInfo" component={ChannelInfoScreen} options={{ title: 'Chat info' }} />
       <AppStack.Screen name="Notifications" component={NotificationsScreen} />
       <AppStack.Screen name="Profile">
@@ -50,5 +100,5 @@ function AppNavigator(): React.JSX.Element {
 export function RootNavigator(): React.JSX.Element {
   const { isAuthenticated, isRestoring } = useAuth();
   if (isRestoring) return <PlaceholderScreen title="Restoring your session..." />;
-  return isAuthenticated ? <AppNavigator /> : <AuthNavigator />;
+  return isAuthenticated ? <FavoriteChannelsProvider><AppNavigator /></FavoriteChannelsProvider> : <AuthNavigator />;
 }
