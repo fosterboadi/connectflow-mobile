@@ -73,9 +73,11 @@ export function ProjectDetailScreen({ route }: Props): React.JSX.Element {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} />}
         ListHeaderComponent={
           <View>
-            <Text style={styles.title}>{project.name}</Text>
+            <View style={styles.projectHero}>
+              <Text accessibilityRole="header" style={styles.title}>{project.name}</Text>
             <Text style={styles.description}>{project.description || 'No project description.'}</Text>
-            <Text style={styles.meta}>Created {new Date(project.created_at).toLocaleDateString()}</Text>
+              <Text style={styles.meta}>Created {new Date(project.created_at).toLocaleDateString()}</Text>
+            </View>
             <Text style={styles.sectionTitle}>Milestones</Text>
             {project.milestones.length === 0 ? <Text style={styles.muted}>No milestones yet.</Text> : project.milestones.map((milestone) => <View key={milestone.id} style={styles.milestone}><Text style={styles.itemTitle}>{milestone.is_completed ? '✓ ' : ''}{milestone.title}</Text><Text style={styles.muted}>{milestone.target_date || 'No target date'}</Text></View>)}
             <Text style={styles.sectionTitle}>Add task</Text>
@@ -96,22 +98,23 @@ export function ProjectDetailScreen({ route }: Props): React.JSX.Element {
 }
 
 const styles = StyleSheet.create({
+  projectHero: { backgroundColor: theme.colors.surface, borderRadius: 20, borderColor: theme.colors.border, borderWidth: 1, padding: 20 },
   title: { ...theme.typography.title, color: theme.colors.text },
   description: { ...theme.typography.body, color: theme.colors.text, marginTop: theme.spacing.sm },
   meta: { ...theme.typography.caption, color: theme.colors.mutedText, marginTop: theme.spacing.xs },
   sectionTitle: { ...theme.typography.heading, color: theme.colors.text, marginBottom: theme.spacing.sm, marginTop: theme.spacing.lg },
   muted: { ...theme.typography.caption, color: theme.colors.mutedText },
-  milestone: { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderRadius: 8, borderWidth: 1, marginBottom: theme.spacing.xs, padding: theme.spacing.sm },
+  milestone: { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderRadius: 13, borderWidth: 1, marginBottom: theme.spacing.xs, padding: theme.spacing.sm },
   itemTitle: { ...theme.typography.body, color: theme.colors.text, fontWeight: '700' },
-  input: { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderRadius: 8, borderWidth: 1, color: theme.colors.text, marginBottom: theme.spacing.sm, padding: theme.spacing.sm },
+  input: { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderRadius: 13, borderWidth: 1, color: theme.colors.text, marginBottom: theme.spacing.sm, padding: theme.spacing.sm },
   multiline: { minHeight: 70, textAlignVertical: 'top' },
-  button: { alignItems: 'center', backgroundColor: theme.colors.primary, borderRadius: 8, padding: theme.spacing.sm },
+  button: { alignItems: 'center', backgroundColor: theme.colors.primary, borderRadius: 13, padding: theme.spacing.sm },
   pressed: { opacity: 0.8 },
   disabled: { backgroundColor: theme.colors.disabled },
   buttonText: { color: theme.colors.surface, fontWeight: '700' },
   error: { ...theme.typography.caption, color: theme.colors.danger, marginBottom: theme.spacing.sm },
   notice: { ...theme.typography.caption, color: theme.colors.primary, marginBottom: theme.spacing.sm },
-  task: { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderRadius: 10, borderWidth: 1, marginBottom: theme.spacing.sm, padding: theme.spacing.md },
+  task: { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderRadius: 15, borderWidth: 1, marginBottom: theme.spacing.sm, padding: theme.spacing.md },
   taskHeader: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
   status: { ...theme.typography.caption, color: theme.colors.primary, fontWeight: '700' },
 });

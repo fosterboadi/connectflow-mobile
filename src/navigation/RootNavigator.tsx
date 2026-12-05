@@ -1,5 +1,7 @@
+import { CommonActions, StackActions } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { Pressable, Text } from 'react-native';
+import { featureCatalog } from '../features/catalog';
+import { WorkspaceNavigation } from './WorkspaceNavigation';
 
 import { LoginScreen } from '../screens/LoginScreen';
 import { RegisterScreen } from '../screens/RegisterScreen';
@@ -22,8 +24,8 @@ const AppStack = createNativeStackNavigator<AppStackParamList>();
 
 function AuthNavigator(): React.JSX.Element {
   return (
-    <AuthStack.Navigator>
-      <AuthStack.Screen name="Login" component={LoginScreen} options={{ title: 'Sign in' }} />
+    <AuthStack.Navigator screenOptions={{ headerStyle: { backgroundColor: theme.colors.background }, headerTintColor: theme.colors.ink, headerShadowVisible: false }}>
+      <AuthStack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />
       <AuthStack.Screen name="Register" component={RegisterScreen} options={{ title: 'Create account' }} />
     </AuthStack.Navigator>
   );
@@ -31,12 +33,27 @@ function AuthNavigator(): React.JSX.Element {
 
 function AppNavigator(): React.JSX.Element {
   return (
-    <AppStack.Navigator>
-      <AppStack.Screen name="Home" component={HomeScreen} options={({ navigation }) => ({ title: 'Workspace', headerRight: () => <Pressable accessibilityLabel="Open settings" accessibilityRole="button" onPress={() => navigation.navigate('Settings')}><Text style={{ color: theme.colors.primary, fontSize: 22 }}>⚙</Text></Pressable> })} />
-      <AppStack.Screen name="FeatureList" component={FeatureListScreen} options={({ route }) => ({ title: route.params.featureKey })} />
+    <AppStack.Navigator
+      initialRouteName="Conversations"
+      screenOptions={{ headerStyle: { backgroundColor: theme.colors.surface }, headerTintColor: theme.colors.ink, headerTitleStyle: { fontWeight: '700' }, headerShadowVisible: false, contentStyle: { backgroundColor: theme.colors.background } }}
+      screenLayout={({ children, navigation, route }) => (
+        <WorkspaceNavigation
+          onNavigate={(target) => navigation.dispatch(CommonActions.navigate(target))}
+          onOpenChannel={(channelId, title) => {
+            if (route.name === 'ConversationDetail' && route.params.channelId !== channelId) {
+              navigation.dispatch(StackActions.replace('ConversationDetail', { channelId, title }));
+            }
+          }}
+          channelId={route.name === 'ConversationDetail' ? route.params.channelId : undefined}
+          route={route.name}
+        >{children}</WorkspaceNavigation>
+      )}
+    >
+      <AppStack.Screen name="Conversations" component={ConversationsScreen} options={{ headerShown: false }} />
+      <AppStack.Screen name="Home" component={HomeScreen} options={{ headerShown: false }} />
+      <AppStack.Screen name="FeatureList" component={FeatureListScreen} options={({ route }) => ({ title: featureCatalog.find(item => item.key === route.params.featureKey)?.title ?? 'Workspace' })} />
       <AppStack.Screen name="ProjectDetail" component={ProjectDetailScreen} options={({ route }) => ({ title: route.params.title })} />
-      <AppStack.Screen name="Conversations" component={ConversationsScreen} options={{ title: 'Conversations' }} />
-      <AppStack.Screen name="ConversationDetail" component={ConversationDetailScreen} options={({ route }) => ({ title: route.params.title })} />
+      <AppStack.Screen name="ConversationDetail" component={ConversationDetailScreen} options={{ title: 'Conversation' }} />
       <AppStack.Screen name="ChannelInfo" component={ChannelInfoScreen} options={{ title: 'Chat info' }} />
       <AppStack.Screen name="Notifications" component={NotificationsScreen} />
       <AppStack.Screen name="Profile">

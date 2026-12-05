@@ -116,7 +116,7 @@ function SharedItems({ tab, messages, attachments }: { tab: Tab; messages: Messa
 const styles = StyleSheet.create({
   content: { paddingBottom: theme.spacing.xl },
   hero: { alignItems: 'center', paddingVertical: theme.spacing.md },
-  avatar: { alignItems: 'center', backgroundColor: '#E7EAF0', borderRadius: 42, height: 84, justifyContent: 'center', width: 84 },
+  avatar: { alignItems: 'center', backgroundColor: theme.colors.primaryTint, borderRadius: 42, height: 84, justifyContent: 'center', width: 84 },
   avatarText: { color: theme.colors.primary, fontSize: 32, fontWeight: '700' },
   title: { ...theme.typography.heading, color: theme.colors.text, marginTop: theme.spacing.sm },
   subtitle: { ...theme.typography.caption, color: theme.colors.mutedText, marginTop: theme.spacing.xs, textAlign: 'center' },

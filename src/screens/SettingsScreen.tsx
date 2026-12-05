@@ -1,84 +1,87 @@
+import Feather from '@expo/vector-icons/Feather';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { Screen } from '../components/Screen';
 import type { AppStackParamList } from '../navigation/types';
-import { theme } from '../theme';
 import { useAuth } from '../state/AuthContext';
+import { theme } from '../theme';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'Settings'>;
 
 export function SettingsScreen({ navigation }: Props): React.JSX.Element {
   const { user, logout } = useAuth();
-  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
-  const [soundEnabled, setSoundEnabled] = useState(true);
-  const [compactMode, setCompactMode] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const name = user?.full_name || user?.username || user?.email || 'ConnectFlow account';
+
+  async function signOut() {
+    setSigningOut(true);
+    setError(null);
+    try {
+      await logout();
+    } catch {
+      setError('Unable to sign out. Try again.');
+    } finally {
+      setSigningOut(false);
+    }
+  }
 
   return (
-    <Screen>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={styles.accountCard}>
-          <View style={styles.avatar}><Text style={styles.avatarText}>{(user?.first_name?.[0] ?? user?.email?.[0] ?? '?').toUpperCase()}</Text></View>
-          <View style={styles.accountCopy}>
-            <Text style={styles.accountName}>{user?.full_name || user?.email || 'ConnectFlow account'}</Text>
-            <Text numberOfLines={1} style={styles.accountEmail}>{user?.email}</Text>
-          </View>
-          <Pressable accessibilityRole="button" onPress={() => navigation.navigate('Profile')}><Text style={styles.manage}>Manage</Text></Pressable>
+    <Screen scroll>
+      <View style={styles.accountCard}>
+        <View style={styles.avatar}><Text style={styles.avatarText}>{name.slice(0, 1).toUpperCase()}</Text></View>
+        <View style={styles.copy}>
+          <Text style={styles.accountName}>{name}</Text>
+          <Text numberOfLines={1} style={[styles.description, styles.accountEmail]}>{user?.email}</Text>
         </View>
+      </View>
 
-        <Text style={styles.sectionTitle}>Preferences</Text>
-        <View style={styles.card}>
-          <SettingToggle label="Notifications" description="Receive updates about messages and workspace activity." value={notificationsEnabled} onValueChange={setNotificationsEnabled} />
-          <SettingToggle label="Message sounds" description="Play a sound for new message alerts." value={soundEnabled} onValueChange={setSoundEnabled} />
-          <SettingToggle label="Compact layout" description="Show more content in lists and conversations." value={compactMode} onValueChange={setCompactMode} />
-        </View>
-
-        <Text style={styles.sectionTitle}>Account</Text>
-        <View style={styles.card}>
-          <Pressable accessibilityRole="button" onPress={() => navigation.navigate('Profile')} style={({ pressed }) => [styles.actionRow, pressed && styles.pressed]}>
-            <View><Text style={styles.actionTitle}>Profile and security</Text><Text style={styles.actionDescription}>Edit your profile and email verification status.</Text></View><Text style={styles.arrow}>›</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" onPress={() => void logout()} style={({ pressed }) => [styles.actionRow, pressed && styles.pressed]}>
-            <View><Text style={[styles.actionTitle, styles.danger]}>Switch account</Text><Text style={styles.actionDescription}>Sign out and use a different ConnectFlow account.</Text></View><Text style={[styles.arrow, styles.danger]}>›</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" onPress={() => void logout()} style={({ pressed }) => [styles.actionRow, pressed && styles.pressed]}>
-            <View><Text style={[styles.actionTitle, styles.danger]}>Log out</Text><Text style={styles.actionDescription}>Securely end this session on this device.</Text></View><Text style={[styles.arrow, styles.danger]}>›</Text>
-          </Pressable>
-        </View>
-        <Text style={styles.version}>ConnectFlow mobile</Text>
-      </ScrollView>
+      <Text accessibilityRole="header" style={styles.sectionTitle}>Account</Text>
+      <View style={styles.card}>
+        <SettingsAction icon="user" label="Profile and security" description="Edit your profile and check email verification." onPress={() => navigation.navigate('Profile')} />
+        <SettingsAction icon="bell" label="Recent activity" description="See updates from your workspace." onPress={() => navigation.navigate('Notifications')} />
+        <SettingsAction icon="log-out" label={signingOut ? 'Signing out…' : 'Sign out'} disabled={signingOut} onPress={() => void signOut()} />
+      </View>
+      {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
     </Screen>
   );
 }
 
-function SettingToggle({ label, description, value, onValueChange }: { label: string; description: string; value: boolean; onValueChange: (value: boolean) => void }): React.JSX.Element {
+function SettingsAction({ icon, label, description, disabled, onPress }: {
+  icon: 'user' | 'bell' | 'log-out';
+  label: string;
+  description?: string;
+  disabled?: boolean;
+  onPress: () => void;
+}): React.JSX.Element {
+  const color = icon === 'log-out' ? theme.colors.danger : theme.colors.primary;
   return (
-    <View style={styles.toggleRow}>
-      <View style={styles.toggleCopy}><Text style={styles.actionTitle}>{label}</Text><Text style={styles.actionDescription}>{description}</Text></View>
-      <Switch accessibilityLabel={label} value={value} onValueChange={onValueChange} trackColor={{ false: theme.colors.border, true: '#AAB4C5' }} thumbColor={value ? theme.colors.primary : '#FFFFFF'} />
-    </View>
+    <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
+      <View style={styles.actionIcon}><Feather name={icon} color={color} size={18} /></View>
+      <View style={styles.copy}>
+        <Text style={[styles.actionTitle, icon === 'log-out' && styles.error]}>{label}</Text>
+        {description ? <Text style={styles.description}>{description}</Text> : null}
+      </View>
+      <Feather name="chevron-right" color={theme.colors.mutedText} size={18} />
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { paddingBottom: theme.spacing.xl },
-  accountCard: { alignItems: 'center', backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderRadius: 14, borderWidth: 1, flexDirection: 'row', padding: theme.spacing.md },
-  avatar: { alignItems: 'center', backgroundColor: '#E7EAF0', borderRadius: 24, height: 48, justifyContent: 'center', width: 48 },
-  avatarText: { color: theme.colors.primary, fontSize: 20, fontWeight: '700' },
-  accountCopy: { flex: 1, marginLeft: theme.spacing.sm },
-  accountName: { ...theme.typography.body, color: theme.colors.text, fontWeight: '700' },
-  accountEmail: { ...theme.typography.caption, color: theme.colors.mutedText, marginTop: 2 },
-  manage: { ...theme.typography.caption, color: theme.colors.primary, fontWeight: '700' },
-  sectionTitle: { ...theme.typography.heading, color: theme.colors.text, marginBottom: theme.spacing.sm, marginTop: theme.spacing.lg },
-  card: { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderRadius: 14, borderWidth: 1, overflow: 'hidden' },
-  toggleRow: { alignItems: 'center', borderBottomColor: theme.colors.border, borderBottomWidth: 1, flexDirection: 'row', minHeight: 76, paddingHorizontal: theme.spacing.md },
-  toggleCopy: { flex: 1, paddingRight: theme.spacing.sm },
-  actionRow: { alignItems: 'center', borderBottomColor: theme.colors.border, borderBottomWidth: 1, flexDirection: 'row', minHeight: 72, paddingHorizontal: theme.spacing.md },
-  actionTitle: { ...theme.typography.body, color: theme.colors.text, fontWeight: '600' },
-  actionDescription: { ...theme.typography.caption, color: theme.colors.mutedText, marginTop: 2 },
-  arrow: { color: theme.colors.mutedText, fontSize: 25, paddingLeft: theme.spacing.sm },
-  danger: { color: theme.colors.danger },
-  pressed: { opacity: 0.7 },
-  version: { ...theme.typography.caption, color: theme.colors.mutedText, marginTop: theme.spacing.lg, textAlign: 'center' },
+  accountCard: { backgroundColor: theme.colors.ink, borderRadius: 20, alignItems: 'center', flexDirection: 'row', gap: 12, padding: 18 },
+  avatar: { width: 50, height: 50, borderRadius: 15, backgroundColor: theme.colors.railActive, justifyContent: 'center', alignItems: 'center' },
+  avatarText: { color: theme.colors.surface, fontSize: 22, fontWeight: '800' },
+  copy: { flex: 1, minWidth: 0 },
+  accountName: { ...theme.typography.heading, color: theme.colors.surface },
+  accountEmail: { color: theme.colors.railText },
+  sectionTitle: { ...theme.typography.heading, color: theme.colors.ink, marginVertical: 14 },
+  card: { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderWidth: 1, borderRadius: 17, padding: 6 },
+  action: { minHeight: 60, alignItems: 'center', flexDirection: 'row', gap: 12, padding: 9, borderRadius: 12 },
+  actionIcon: { backgroundColor: theme.colors.primaryTint, width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  actionTitle: { color: theme.colors.text, fontSize: 15, fontWeight: '700' },
+  description: { ...theme.typography.caption, color: theme.colors.mutedText, marginTop: 3 },
+  error: { color: theme.colors.danger },
+  pressed: { backgroundColor: theme.colors.background },
 });
