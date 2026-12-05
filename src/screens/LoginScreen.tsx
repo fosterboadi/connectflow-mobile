@@ -51,13 +51,13 @@ export function LoginScreen(): React.JSX.Element {
   }
 
   return (
-    <Screen>
+    <Screen scroll>
       <View style={styles.container}>
         <Text style={styles.title}>Sign in to ConnectFlow</Text>
-        <TextInput autoCapitalize="none" autoComplete="email" keyboardType="email-address" placeholder="Email" value={email} onChangeText={setEmail} style={styles.input} />
-        <TextInput autoCapitalize="none" autoComplete="password" placeholder="Password" secureTextEntry value={password} onChangeText={setPassword} style={styles.input} />
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-        {notice ? <Text style={styles.notice}>{notice}</Text> : null}
+        <TextInput accessibilityLabel="Email" autoCapitalize="none" autoComplete="email" keyboardType="email-address" placeholder="Email" value={email} onChangeText={setEmail} style={styles.input} />
+        <TextInput accessibilityLabel="Password" autoCapitalize="none" autoComplete="password" placeholder="Password" secureTextEntry value={password} onChangeText={setPassword} style={styles.input} />
+        {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+        {notice ? <Text accessibilityLiveRegion="polite" style={styles.notice}>{notice}</Text> : null}
         <Pressable disabled={isSubmitting} onPress={() => void submit()} style={({ pressed }) => [styles.button, pressed && styles.pressed, isSubmitting && styles.disabled]}>
           <Text style={styles.buttonText}>{isSubmitting ? 'Signing in...' : 'Sign in'}</Text>
         </Pressable>

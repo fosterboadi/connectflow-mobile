@@ -16,7 +16,7 @@ export function ProfileScreen(): React.JSX.Element {
   const [isResendingVerification, setIsResendingVerification] = useState(false);
 
   return (
-    <Screen>
+    <Screen scroll>
       <Text style={styles.title}>{user?.full_name || user?.email || 'Profile'}</Text>
       <Text style={styles.email}>{user?.email}</Text>
       <Text style={[styles.verification, user?.email_verified ? styles.verified : styles.unverified]}>
@@ -51,7 +51,7 @@ export function ProfileScreen(): React.JSX.Element {
       <TextInput accessibilityLabel="First name" placeholder="First name" value={firstName} onChangeText={setFirstName} style={styles.input} />
       <TextInput accessibilityLabel="Last name" placeholder="Last name" value={lastName} onChangeText={setLastName} style={styles.input} />
       <TextInput accessibilityLabel="Bio" multiline placeholder="Bio" value={bio} onChangeText={setBio} style={[styles.input, styles.bio]} />
-      {status ? <Text style={styles.status}>{status}</Text> : null}
+      {status ? <Text accessibilityLiveRegion="polite" style={styles.status}>{status}</Text> : null}
       <Pressable onPress={() => void updateUser({ first_name: firstName.trim(), last_name: lastName.trim(), bio }).then(() => setStatus('Profile saved.')).catch((error: unknown) => setStatus(error instanceof Error ? error.message : 'Unable to save profile.'))} style={({ pressed }) => [styles.save, pressed && styles.pressed]}>
         <Text style={styles.saveText}>Save profile</Text>
       </Pressable>

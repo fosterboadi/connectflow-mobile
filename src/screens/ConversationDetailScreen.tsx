@@ -30,6 +30,7 @@ export function ConversationDetailScreen({ route, navigation }: Props): React.JS
   const [content, setContent] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [sendError, setSendError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [connection, setConnection] = useState<ConnectionState>('idle');
@@ -82,13 +83,14 @@ export function ConversationDetailScreen({ route, navigation }: Props): React.JS
     const trimmed = content.trim();
     if (!trimmed || sending) return;
     setSending(true);
+    setSendError(null);
     try {
       const message = await chatApi.sendMessage(channelId, trimmed, replyTo?.id ?? null);
       setMessages((current) => current.some((item) => item.id === message.id) ? current : [...current, message]);
       setContent('');
       setReplyTo(null);
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'Unable to send message.');
+      setSendError(requestError instanceof Error ? requestError.message : 'Unable to send message.');
     } finally { setSending(false); }
   }
 
@@ -123,16 +125,13 @@ export function ConversationDetailScreen({ route, navigation }: Props): React.JS
       <Screen>
         <View style={styles.channelHeader}>
           <View style={styles.channelBadge}><Text style={styles.channelBadgeText}>#</Text></View>
-          <Pressable accessibilityRole="button" onPress={() => navigation.navigate('ChannelInfo', { channelId, title: route.params.title })} style={styles.channelCopy}><Text style={styles.channelTitle}>{route.params.title}</Text><Text style={styles.channelSubtitle}>Project channel · Tap for chat info</Text></Pressable>
-          <Pressable accessibilityLabel="Search messages" onPress={() => { setSearchOpen((current) => !current); if (searchOpen) setSearchQuery(''); }}><Text style={styles.headerAction}>⌕</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => navigation.navigate('ChannelInfo', { channelId, title: route.params.title })} style={styles.channelCopy}><Text style={styles.channelTitle}>{route.params.title}</Text><Text style={styles.channelSubtitle}>Tap for chat info</Text></Pressable>
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: searchOpen }} accessibilityLabel={searchOpen ? "Close message search" : "Search messages"} onPress={() => { setSearchOpen((current) => !current); if (searchOpen) setSearchQuery(''); }}><Text style={styles.headerAction}>⌕</Text></Pressable>
         </View>
         <View style={styles.statusBar}>
           <View style={[styles.statusDot, connection === 'connected' && styles.connectedDot]} />
           <Text style={styles.statusText}>{connection === 'connected' ? 'Live conversation' : connection === 'reconnecting' || connection === 'connecting' ? 'Connecting…' : 'Offline mode'}</Text>
           {connection === 'connecting' || connection === 'reconnecting' ? <ActivityIndicator color={theme.colors.primary} size="small" /> : null}
-          <Pressable accessibilityLabel={searchOpen ? 'Close message search' : 'Search messages'} onPress={() => { setSearchOpen((current) => !current); if (searchOpen) setSearchQuery(''); }} style={styles.hiddenSearchToggle}>
-            <Text style={styles.searchButton}>{searchOpen ? '×' : '⌕'}</Text>
-          </Pressable>
         </View>
         {searchOpen ? (
           <View style={styles.messageSearch}>
@@ -176,10 +175,11 @@ export function ConversationDetailScreen({ route, navigation }: Props): React.JS
             <Pressable accessibilityLabel="Cancel reply" onPress={() => setReplyTo(null)}><Text style={styles.cancel}>×</Text></Pressable>
           </View>
         ) : null}
+        {error || sendError ? <Text accessibilityRole="alert" style={styles.inlineError}>{sendError || error}</Text> : null}
         <View style={styles.composer}>
           <Pressable accessibilityLabel="Message attachments" onPress={() => Alert.alert('Attachments', 'File sharing will be connected when the backend upload contract is available.')} style={styles.composerAction}><Text style={styles.composerActionText}>＋</Text></Pressable>
           <TextInput accessibilityLabel="Message" editable={!sending} multiline onChangeText={updateContent} placeholder="Share an update with your team..." placeholderTextColor={theme.colors.mutedText} value={content} style={styles.input} />
-          <Pressable disabled={sending || !content.trim()} onPress={() => void send()} style={({ pressed }) => [styles.send, pressed && styles.pressed, (!content.trim() || sending) && styles.disabled]}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Send message" disabled={sending || !content.trim()} onPress={() => void send()} style={({ pressed }) => [styles.send, pressed && styles.pressed, (!content.trim() || sending) && styles.disabled]}>
             <Text style={styles.sendText}>{sending ? '…' : '↑'}</Text>
           </Pressable>
         </View>
@@ -202,8 +202,6 @@ const styles = StyleSheet.create({
   statusDot: { backgroundColor: theme.colors.disabled, borderRadius: 4, height: 8, width: 8 },
   connectedDot: { backgroundColor: '#12B76A' },
   statusText: { ...theme.typography.caption, color: theme.colors.mutedText, flex: 1 },
-  searchButton: { color: theme.colors.primary, fontSize: 24, paddingLeft: theme.spacing.sm },
-  hiddenSearchToggle: { display: 'none' },
   messageSearch: { alignItems: 'center', backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderRadius: 10, borderWidth: 1, flexDirection: 'row', marginBottom: theme.spacing.sm, paddingHorizontal: theme.spacing.sm },
   messageSearchInput: { ...theme.typography.body, color: theme.colors.text, flex: 1, height: 44 },
   resultCount: { ...theme.typography.caption, color: theme.colors.mutedText, paddingHorizontal: theme.spacing.xs },
@@ -234,6 +232,7 @@ const styles = StyleSheet.create({
   replyLabel: { ...theme.typography.caption, color: theme.colors.primary, fontWeight: '700' },
   replyText: { ...theme.typography.caption, color: theme.colors.mutedText, marginTop: 2 },
   cancel: { color: theme.colors.mutedText, fontSize: 24, paddingHorizontal: theme.spacing.xs },
+  inlineError: { ...theme.typography.caption, color: theme.colors.danger, marginBottom: theme.spacing.sm },
   composer: { alignItems: 'flex-end', borderTopColor: theme.colors.border, borderTopWidth: StyleSheet.hairlineWidth, flexDirection: 'row', gap: theme.spacing.xs, paddingTop: theme.spacing.sm },
   composerAction: { alignItems: 'center', backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderRadius: 22, borderWidth: 1, height: 44, justifyContent: 'center', width: 44 },
   composerActionText: { color: theme.colors.primary, fontSize: 25, fontWeight: '300' },
