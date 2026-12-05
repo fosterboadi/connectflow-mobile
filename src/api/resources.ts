@@ -9,8 +9,20 @@ export const chatApi = {
     return collectionResults(await apiClient.get<Collection<Channel>>('channels/'));
   },
 
+  getChannel(channelId: string): Promise<Channel> {
+    return apiClient.get<Channel>(`channels/${encodeURIComponent(channelId)}/`);
+  },
+
   async listMessages(channelId: string): Promise<Message[]> {
-    return collectionResults(await apiClient.get<Collection<Message>>(`channels/${channelId}/messages/`));
+    return collectionResults(await apiClient.get<Collection<Message>>(`channels/${encodeURIComponent(channelId)}/messages/?include_replies=true`));
+  },
+
+  markChannelRead(channelId: string, messageId: string): Promise<void> {
+    return apiClient.post<void>(`channels/${encodeURIComponent(channelId)}/mark_read/`, { message_id: messageId });
+  },
+
+  toggleSavedMessage(messageId: string): Promise<{ is_starred: boolean }> {
+    return apiClient.post(`messages/${encodeURIComponent(messageId)}/star/`);
   },
 
   sendMessage(channelId: string, content: string, parentMessageId: string | null = null): Promise<Message> {

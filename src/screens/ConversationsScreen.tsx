@@ -4,6 +4,7 @@ import { FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, useWi
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { chatApi } from '../api';
+import { useFavoriteChannels } from '../state/FavoriteChannels';
 import { RetryState } from '../components/RetryState';
 import { Screen } from '../components/Screen';
 import { StateView } from '../components/StateView';
@@ -12,6 +13,13 @@ import type { Channel } from '../types/api';
 import { theme } from '../theme';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'Conversations'>;
+
+function channelTone(type: string): { background: string; text: string } {
+  if (type === 'PROJECT') return { background: theme.colors.brass, text: theme.colors.brassInk };
+  if (type === 'DIRECT' || type === 'PRIVATE') return { background: theme.colors.lilac, text: theme.colors.lilacInk };
+  if (type === 'OFFICIAL') return { background: theme.colors.rose, text: theme.colors.roseInk };
+  return { background: theme.colors.primaryTint, text: theme.colors.primary };
+}
 
 function formatMessageTime(value: string | undefined): string {
   if (!value) return '';
@@ -45,7 +53,7 @@ export function ConversationInbox({ openChannel, selected, compact = false }: {
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'unread' | 'favorites'>('all');
-  const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
+  const { favoriteIds, toggleFavorite, ready: favoritesReady } = useFavoriteChannels();
 
   const load = useCallback(async (refresh = false) => {
     setError(null);
@@ -70,7 +78,7 @@ export function ConversationInbox({ openChannel, selected, compact = false }: {
       .sort((left, right) => Number(favoriteIds.includes(right.id)) - Number(favoriteIds.includes(left.id)));
   }, [channels, favoriteIds, filter, query]);
   if (loading) return <Screen><StateView title="Loading conversations" loading /></Screen>;
-  if (error) return <Screen><RetryState message={error} onRetry={() => void load()} /></Screen>;
+  if (error && channels.length === 0) return <Screen><RetryState message={error} onRetry={() => void load()} /></Screen>;
 
   return (
     <Screen>
@@ -79,7 +87,7 @@ export function ConversationInbox({ openChannel, selected, compact = false }: {
           <Text accessibilityRole="header" style={styles.title}>Chats</Text>
           {!compact ? <Text style={styles.heroSubtitle}>Keep up with your team and project channels.</Text> : null}
         </View>
-        <View style={[styles.heroIcon, compact && styles.compactIcon]} importantForAccessibility="no"><Feather name="message-circle" color={theme.colors.surface} size={28} /></View>
+        <View style={[styles.heroIcon, compact && styles.compactIcon]} importantForAccessibility="no"><Feather name="message-circle" color={theme.colors.brassInk} size={compact ? 21 : 28} /></View>
       </View>
       <View style={styles.searchBox}>
         <Feather name="search" color={theme.colors.mutedText} size={19} />
@@ -101,6 +109,7 @@ export function ConversationInbox({ openChannel, selected, compact = false }: {
           </Pressable>
         ))}
       </View>
+      {error ? <Text accessibilityRole="alert" style={styles.inlineError}>{error}</Text> : null}
       <FlatList
         data={filteredChannels}
         keyExtractor={(item) => item.id}
@@ -108,10 +117,12 @@ export function ConversationInbox({ openChannel, selected, compact = false }: {
         contentContainerStyle={filteredChannels.length === 0 ? styles.empty : styles.list}
         ListHeaderComponent={filteredChannels.length > 0 ? <Text style={styles.listLabel}>{filter === 'unread' ? 'UNREAD CHATS' : filter === 'favorites' ? 'FAVORITES' : 'RECENT CHATS'}</Text> : null}
         ListEmptyComponent={<StateView title={query ? 'No matching chats' : filter === 'unread' ? 'All caught up' : filter === 'favorites' ? 'No favorite chats' : 'No chats yet'} message={query ? 'Try another search term.' : 'Your project channels will appear here.'} />}
-        renderItem={({ item }) => (
+        renderItem={({ item }) => {
+          const tone = channelTone(item.channel_type);
+          return (
           <View style={[styles.row, selected === item.id && styles.currentRow]}>
             <Pressable accessibilityRole="button" accessibilityState={{ selected: selected === item.id }} onPress={() => openChannel(item.id, item.display_name || item.name)} style={({ pressed }) => [styles.rowMain, pressed && styles.pressed]}>
-              <View style={styles.avatar}><Text style={styles.avatarText}>{(item.display_name || item.name).slice(0, 1).toUpperCase()}</Text><View style={styles.avatarMark}><Feather name={item.is_private ? 'lock' : 'hash'} color={theme.colors.surface} size={10} /></View></View>
+              <View style={[styles.avatar, { backgroundColor: tone.background }]}><Text style={[styles.avatarText, { color: tone.text }]}>{(item.display_name || item.name).slice(0, 1).toUpperCase()}</Text><View style={styles.avatarMark}><Feather name={item.is_private ? 'lock' : 'hash'} color={theme.colors.surface} size={10} /></View></View>
               <View style={styles.copy}>
                 <Text numberOfLines={1} style={styles.name}>{item.display_name || item.name}</Text>
                 <Text numberOfLines={1} style={styles.preview}>
@@ -123,11 +134,12 @@ export function ConversationInbox({ openChannel, selected, compact = false }: {
                 {item.unread_count ? <View style={styles.unread}><Text style={styles.unreadText}>{item.unread_count > 99 ? '99+' : item.unread_count}</Text></View> : null}
               </View>
             </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel={favoriteIds.includes(item.id) ? 'Remove channel from favorites' : 'Add channel to favorites'} onPress={() => setFavoriteIds((current) => current.includes(item.id) ? current.filter((id) => id !== item.id) : [...current, item.id])} style={styles.favoriteButton}>
-              <Feather name="star" color={favoriteIds.includes(item.id) ? theme.colors.primary : theme.colors.mutedText} size={18} fill={favoriteIds.includes(item.id) ? theme.colors.primaryTint : 'none'} />
+            <Pressable accessibilityRole="button" accessibilityLabel={favoriteIds.includes(item.id) ? 'Remove channel from favorites' : 'Add channel to favorites'} accessibilityState={{ selected: favoriteIds.includes(item.id) }} disabled={!favoritesReady} onPress={() => toggleFavorite(item.id)} style={styles.favoriteButton}>
+              <Feather name="star" color={favoriteIds.includes(item.id) ? theme.colors.primary : theme.colors.mutedText} size={18} fill={favoriteIds.includes(item.id) ? theme.colors.brass : 'none'} />
             </Pressable>
           </View>
-        )}
+          );
+        }}
       />
     </Screen>
   );
@@ -138,10 +150,11 @@ const styles = StyleSheet.create({
   inboxPane: { width: 345, borderRightColor: theme.colors.border, borderRightWidth: 1 },
   compactHeader: { padding: 12 },
   compactIcon: { width: 41, height: 41 },
-  currentRow: { backgroundColor: theme.colors.primaryTint, borderColor: '#BCC9FD' },
+  currentRow: { backgroundColor: theme.colors.primaryTint, borderColor: '#A2C8B8' },
+  inlineError: { ...theme.typography.caption, color: theme.colors.danger, marginBottom: 8 },
   header: { backgroundColor: theme.colors.ink, borderRadius: 20, padding: 20, gap: 12, marginBottom: 16, flexDirection: 'row', alignItems: 'center' },
   heroCopy: { flex: 1 },
-  heroIcon: { backgroundColor: theme.colors.railActive, borderRadius: 15, width: 52, height: 52, alignItems: 'center', justifyContent: 'center' },
+  heroIcon: { backgroundColor: theme.colors.brass, borderRadius: 15, width: 52, height: 52, alignItems: 'center', justifyContent: 'center' },
   title: { ...theme.typography.title, color: theme.colors.surface },
   heroSubtitle: { ...theme.typography.caption, color: theme.colors.railText, marginTop: 4 },
   searchBox: { alignItems: 'center', backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderRadius: 14, borderWidth: 1, flexDirection: 'row', marginBottom: 12, paddingHorizontal: 13, gap: 6 },
@@ -167,5 +180,5 @@ const styles = StyleSheet.create({
   time: { ...theme.typography.caption, color: theme.colors.mutedText, fontSize: 11 },
   unread: { alignItems: 'center', backgroundColor: theme.colors.primary, borderRadius: 10, marginTop: theme.spacing.xs, minWidth: 20, paddingHorizontal: 5, paddingVertical: 2 },
   unreadText: { color: theme.colors.surface, fontSize: 11, fontWeight: '700' },
-  favoriteButton: { alignItems: 'center', height: 42, justifyContent: 'center', marginLeft: theme.spacing.xs, width: 30 },
+  favoriteButton: { alignItems: 'center', height: 42, justifyContent: 'center', marginLeft: theme.spacing.xs, width: 40 },
 });

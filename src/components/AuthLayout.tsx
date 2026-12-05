@@ -20,7 +20,7 @@ export function AuthLayout({ children }: PropsWithChildren): React.JSX.Element {
             <BrandMark light />
             <View style={styles.illustration}>
               <View style={[styles.bubble, styles.received]}>
-                <Feather name="message-square" color={theme.colors.primary} size={23} />
+                <Feather name="message-square" color={theme.colors.brassInk} size={23} />
                 <View style={styles.lines}><View style={styles.line} /><View style={[styles.line, styles.shortLine]} /></View>
               </View>
               <View style={[styles.bubble, styles.sent]}>
@@ -45,16 +45,16 @@ const styles = StyleSheet.create({
   layout: { flexGrow: 1, width: '100%', maxWidth: 1160, alignSelf: 'center', justifyContent: 'center' },
   wide: { flexDirection: 'row', alignItems: 'stretch', flexGrow: 0, marginVertical: 'auto' },
   cover: { flex: 1, minHeight: 560, backgroundColor: theme.colors.ink, borderRadius: 28, padding: 34, overflow: 'hidden' },
-  orbit: { width: 390, height: 390, borderRadius: 195, position: 'absolute', borderWidth: 1, borderColor: '#405485', top: 38, right: -92 },
-  outerOrbit: { width: 490, height: 490, borderRadius: 245, position: 'absolute', borderWidth: 1, borderColor: '#283E70', top: -12, right: -142 },
+  orbit: { width: 390, height: 390, borderRadius: 195, position: 'absolute', borderWidth: 1, borderColor: '#3A6157', top: 38, right: -92 },
+  outerOrbit: { width: 490, height: 490, borderRadius: 245, position: 'absolute', borderWidth: 1, borderColor: '#274C44', top: -12, right: -142 },
   illustration: { flex: 1, justifyContent: 'center', gap: 16, marginVertical: 28 },
   bubble: { flexDirection: 'row', alignItems: 'center', width: '76%', padding: 19, gap: 14, borderRadius: 22 },
-  received: { alignSelf: 'flex-start', backgroundColor: theme.colors.surface, borderBottomLeftRadius: 5 },
+  received: { alignSelf: 'flex-start', backgroundColor: theme.colors.brass, borderBottomLeftRadius: 5 },
   sent: { alignSelf: 'flex-end', backgroundColor: theme.colors.primary, borderBottomRightRadius: 5 },
   lines: { flex: 1, gap: 9 },
-  line: { height: 7, borderRadius: 4, backgroundColor: '#B9C8F1' },
+  line: { height: 7, borderRadius: 4, backgroundColor: '#BA914D' },
   shortLine: { width: '62%' },
-  sentLine: { backgroundColor: '#BEC8FF' },
+  sentLine: { backgroundColor: '#C2E2D2' },
   coverTitle: { color: theme.colors.surface, fontSize: 34, fontWeight: '800', letterSpacing: -1, lineHeight: 41, maxWidth: 350 },
   coverCopy: { ...theme.typography.body, color: theme.colors.railText, marginTop: 10 },
   formPanel: { flex: 1, width: '100%', maxWidth: 500, alignSelf: 'center', backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderWidth: 1, padding: 26, borderRadius: 24, marginHorizontal: 8 },

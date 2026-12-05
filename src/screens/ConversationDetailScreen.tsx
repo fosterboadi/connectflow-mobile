@@ -8,7 +8,7 @@ import { RetryState } from '../components/RetryState';
 import { Screen } from '../components/Screen';
 import { StateView } from '../components/StateView';
 import type { AppStackParamList } from '../navigation/types';
-import type { Message } from '../types/api';
+import { ApiError, type Message } from '../types/api';
 import { ChatSocket, socketEventToMessage, type ConnectionState } from '../realtime';
 import { theme } from '../theme';
 import { useAuth } from '../state/AuthContext';
@@ -40,17 +40,33 @@ export function ConversationDetailScreen({ route, navigation }: Props): React.JS
   const [searchQuery, setSearchQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [actionMessageId, setActionMessageId] = useState<string | null>(null);
-  const [savedMessageIds, setSavedMessageIds] = useState<string[]>([]);
+  const [savedOnly, setSavedOnly] = useState(false);
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const listRef = useRef<FlatList<Message> | null>(null);
+  const scrollOnRender = useRef(true);
   const socketRef = useRef<ChatSocket | null>(null);
   const visibleMessages = useMemo(() => {
     const normalizedQuery = searchQuery.trim().toLowerCase();
-    if (!normalizedQuery) return messages;
-    return messages.filter((message) => `${message.content} ${message.sender_details.full_name} ${message.sender_details.username}`.toLowerCase().includes(normalizedQuery));
-  }, [messages, searchQuery]);
+    return messages.filter((message) => (
+      (!savedOnly || message.is_starred)
+      && (!normalizedQuery || (!message.is_deleted && `${message.content} ${message.sender_details.full_name} ${message.sender_details.username}`.toLowerCase().includes(normalizedQuery)))
+    ));
+  }, [messages, savedOnly, searchQuery]);
 
   const load = useCallback(async () => {
     setError(null);
-    try { setMessages(await chatApi.listMessages(channelId)); }
+    try {
+      const timeline = await chatApi.listMessages(channelId);
+      setMessages(timeline);
+      const latest = timeline.reduce<Message | undefined>((newest, item) => !newest || item.created_at >= newest.created_at ? item : newest, undefined);
+      if (latest) {
+        void chatApi.markChannelRead(channelId, latest.id).catch((readError: unknown) => {
+          if (!(readError instanceof ApiError && (readError.status === 404 || readError.status === 405))) {
+            setError('Messages loaded, but their read status could not be updated.');
+          }
+        });
+      }
+    }
     catch (requestError) { setError(requestError instanceof Error ? requestError.message : 'Unable to load messages.'); }
     finally { setLoading(false); }
   }, [channelId]);
@@ -89,11 +105,27 @@ export function ConversationDetailScreen({ route, navigation }: Props): React.JS
     try {
       const message = await chatApi.sendMessage(channelId, trimmed, replyTo?.id ?? null);
       setMessages((current) => current.some((item) => item.id === message.id) ? current : [...current, message]);
+      scrollOnRender.current = !searchQuery && !savedOnly;
       setContent('');
       setReplyTo(null);
     } catch (requestError) {
       setSendError(requestError instanceof Error ? requestError.message : 'Unable to send message.');
     } finally { setSending(false); }
+  }
+
+  async function toggleSaved(item: Message): Promise<void> {
+    if (savingId || item.is_deleted) return;
+    setSavingId(item.id);
+    setSendError(null);
+    try {
+      const result = await chatApi.toggleSavedMessage(item.id);
+      setMessages((current) => current.map((message) => message.id === item.id ? { ...message, is_starred: result.is_starred } : message));
+      setActionMessageId(null);
+    } catch (saveError) {
+      setSendError(saveError instanceof Error ? saveError.message : 'Unable to update saved messages.');
+    } finally {
+      setSavingId(null);
+    }
   }
 
   function updateContent(value: string): void {
@@ -115,12 +147,16 @@ export function ConversationDetailScreen({ route, navigation }: Props): React.JS
         <View style={styles.channelHeader}>
           <View style={styles.channelBadge}><Feather name="hash" size={20} color={theme.colors.primary} /></View>
           <Pressable accessibilityRole="button" onPress={() => navigation.navigate('ChannelInfo', { channelId, title: route.params.title })} accessibilityLabel={`Open channel info for ${route.params.title}`} style={styles.channelCopy}><Text style={styles.channelTitle}>{route.params.title}</Text><Text style={styles.channelSubtitle}>Channel info</Text></Pressable>
+          <Pressable style={[styles.iconButton, savedOnly && styles.iconSelected]} accessibilityRole="button" accessibilityState={{ selected: savedOnly }} accessibilityLabel={savedOnly ? 'Show all messages' : 'Show saved messages'} onPress={() => setSavedOnly((current) => !current)}><Feather name="bookmark" color={savedOnly ? theme.colors.brassInk : theme.colors.primary} size={20} /></Pressable>
           <Pressable style={styles.iconButton} accessibilityRole="button" accessibilityState={{ expanded: searchOpen }} accessibilityLabel={searchOpen ? "Close message search" : "Search messages"} onPress={() => { setSearchOpen((current) => !current); if (searchOpen) setSearchQuery(''); }}><Feather name={searchOpen ? "x" : "search"} color={theme.colors.primary} size={21} /></Pressable>
         </View>
         <View style={styles.statusBar}>
           <View style={[styles.statusDot, connection === 'connected' && styles.connectedDot]} />
-          <Text style={styles.statusText}>{connection === 'connected' ? 'Live conversation' : connection === 'reconnecting' || connection === 'connecting' ? 'Connecting…' : 'Live updates unavailable'}</Text>
+          <Text style={styles.statusText}>{connection === 'connected' ? 'Live conversation' : connection === 'reconnecting' || connection === 'connecting' ? 'Connecting…' : 'Refresh to check for new messages'}</Text>
           {connection === 'connecting' || connection === 'reconnecting' ? <ActivityIndicator color={theme.colors.primary} size="small" /> : null}
+          <Pressable accessibilityRole="button" accessibilityLabel="Refresh messages" disabled={refreshing} onPress={() => void refresh()} style={styles.refreshButton}>
+            <Feather name="refresh-cw" color={theme.colors.primary} size={16} />
+          </Pressable>
         </View>
         {searchOpen ? (
           <View style={styles.messageSearch}>
@@ -129,11 +165,18 @@ export function ConversationDetailScreen({ route, navigation }: Props): React.JS
           </View>
         ) : null}
         <FlatList
+          ref={listRef}
           data={visibleMessages}
+          keyboardShouldPersistTaps="handled"
+          onContentSizeChange={() => {
+            if (!scrollOnRender.current || !visibleMessages.length) return;
+            scrollOnRender.current = false;
+            listRef.current?.scrollToEnd({ animated: false });
+          }}
           keyExtractor={(item) => item.id}
           contentContainerStyle={messages.length === 0 ? styles.empty : styles.messages}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
-          ListEmptyComponent={<StateView title={searchQuery ? 'No matching messages' : 'No messages yet'} message={searchQuery ? 'Try another word or teammate name.' : 'Start the conversation.'} />}
+          ListEmptyComponent={<StateView title={searchQuery ? 'No matching messages' : savedOnly ? 'No saved messages' : 'No messages yet'} message={searchQuery ? 'Try another word or teammate name.' : savedOnly ? 'Use a message’s action menu to save it.' : 'Start the conversation.'} />}
           renderItem={({ item, index }) => {
             const own = String(item.sender) === String(user?.id);
             return (
@@ -155,16 +198,15 @@ export function ConversationDetailScreen({ route, navigation }: Props): React.JS
                 {item.parent_details ? <Text numberOfLines={1} style={styles.replyPreview}>Replying to {item.parent_details.sender_name}: {item.parent_details.content}</Text> : null}
                 <Text style={[styles.content, own && styles.ownContent]}>{item.is_deleted ? 'This message was deleted.' : item.content}</Text>
                 {item.reactions.length > 0 ? <View style={styles.reactions}>{item.reactions.map((reaction) => <View key={reaction.id} style={styles.reaction}><Text style={styles.reactionText}>{reaction.emoji} {reaction.username}</Text></View>)}</View> : null}
-                {savedMessageIds.includes(item.id) ? <Text style={styles.savedLabel}>Saved for follow-up</Text> : null}
+                {item.is_starred ? <Text style={styles.savedLabel}>Saved for follow-up</Text> : null}
                 {own ? <Text style={styles.messageStatus}>{item.status === 'SENT' ? '✓' : '…'}</Text> : null}
               </View>
               {actionMessageId === item.id ? (
                 <View style={styles.messageActions}>
                   <Pressable accessibilityRole="button" style={styles.messageAction} onPress={() => { setReplyTo(item); setActionMessageId(null); }}><Text style={styles.actionText}>Reply</Text></Pressable>
-                  <Pressable accessibilityRole="button" style={styles.messageAction} onPress={() => {
-                    setSavedMessageIds((current) => current.includes(item.id) ? current.filter((id) => id !== item.id) : [...current, item.id]);
-                    setActionMessageId(null);
-                  }}><Text style={styles.actionText}>{savedMessageIds.includes(item.id) ? 'Remove save' : 'Save'}</Text></Pressable>
+                  <Pressable accessibilityRole="button" style={styles.messageAction} disabled={Boolean(savingId) || item.is_deleted} onPress={() => void toggleSaved(item)}>
+                    <Text style={styles.actionText}>{savingId === item.id ? 'Saving…' : item.is_starred ? 'Remove save' : 'Save message'}</Text>
+                  </Pressable>
                 </View>
               ) : null}
             </View>
@@ -196,7 +238,9 @@ const styles = StyleSheet.create({
   keyboard: { flex: 1 },
   empty: { flex: 1 },
   iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: theme.colors.primaryTint },
-  channelHeader: { alignItems: 'center', borderBottomColor: theme.colors.border, borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row', marginBottom: theme.spacing.xs, paddingBottom: theme.spacing.sm },
+  iconSelected: { backgroundColor: theme.colors.brass },
+  refreshButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  channelHeader: { gap: 5, alignItems: 'center', borderBottomColor: theme.colors.border, borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row', marginBottom: theme.spacing.xs, paddingBottom: theme.spacing.sm },
   channelBadge: { alignItems: 'center', backgroundColor: theme.colors.primaryTint, borderRadius: 14, height: 42, justifyContent: 'center', width: 42 },
   channelCopy: { flex: 1, marginLeft: theme.spacing.sm },
   channelTitle: { ...theme.typography.body, color: theme.colors.text, fontWeight: '700' },

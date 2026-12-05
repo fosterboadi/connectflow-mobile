@@ -32,7 +32,7 @@ export class ChatSocket {
     this.socket.onmessage = (message) => {
       const event = parseChatSocketEvent(String(message.data));
       if (!event) return;
-      const eventId = 'message_id' in event ? event.message_id : undefined;
+      const eventId = event.type === 'chat_message' ? event.message_id : undefined;
       if (eventId && this.seenEventIds.has(eventId)) return;
       if (eventId) {
         this.seenEventIds.add(eventId);

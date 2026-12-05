@@ -15,6 +15,7 @@ import { HomeScreen } from '../screens/HomeScreen';
 import { FeatureListScreen } from '../screens/FeatureListScreen';
 import { ProjectDetailScreen } from '../screens/ProjectDetailScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
+import { FavoriteChannelsProvider } from '../state/FavoriteChannels';
 import { useAuth } from '../state/AuthContext';
 import { theme } from '../theme';
 import type { AppStackParamList, AuthStackParamList } from './types';
@@ -67,5 +68,5 @@ function AppNavigator(): React.JSX.Element {
 export function RootNavigator(): React.JSX.Element {
   const { isAuthenticated, isRestoring } = useAuth();
   if (isRestoring) return <PlaceholderScreen title="Restoring your session..." />;
-  return isAuthenticated ? <AppNavigator /> : <AuthNavigator />;
+  return isAuthenticated ? <FavoriteChannelsProvider><AppNavigator /></FavoriteChannelsProvider> : <AuthNavigator />;
 }
