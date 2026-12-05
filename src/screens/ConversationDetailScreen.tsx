@@ -1,5 +1,6 @@
+import Feather from '@expo/vector-icons/Feather';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { chatApi } from '../api';
@@ -38,6 +39,7 @@ export function ConversationDetailScreen({ route, navigation }: Props): React.JS
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
+  const [actionMessageId, setActionMessageId] = useState<string | null>(null);
   const [savedMessageIds, setSavedMessageIds] = useState<string[]>([]);
   const socketRef = useRef<ChatSocket | null>(null);
   const visibleMessages = useMemo(() => {
@@ -99,19 +101,6 @@ export function ConversationDetailScreen({ route, navigation }: Props): React.JS
     socketRef.current?.send({ type: 'typing', message: '', is_typing: value.trim().length > 0 });
   }
 
-  function showMessageActions(message: Message): void {
-    const isSaved = savedMessageIds.includes(message.id);
-    Alert.alert(
-      message.sender_details.full_name || message.sender_details.username,
-      message.is_deleted ? 'This message was deleted.' : message.content,
-      [
-        { text: 'Reply', onPress: () => setReplyTo(message) },
-        { text: isSaved ? 'Remove from follow-up' : 'Save for follow-up', onPress: () => setSavedMessageIds((current) => isSaved ? current.filter((id) => id !== message.id) : [...current, message.id]) },
-        { text: 'Cancel', style: 'cancel' },
-      ],
-    );
-  }
-
   async function refresh(): Promise<void> {
     setRefreshing(true);
     try { await load(); } finally { setRefreshing(false); }
@@ -124,13 +113,13 @@ export function ConversationDetailScreen({ route, navigation }: Props): React.JS
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.keyboard}>
       <Screen>
         <View style={styles.channelHeader}>
-          <View style={styles.channelBadge}><Text style={styles.channelBadgeText}>#</Text></View>
-          <Pressable accessibilityRole="button" onPress={() => navigation.navigate('ChannelInfo', { channelId, title: route.params.title })} style={styles.channelCopy}><Text style={styles.channelTitle}>{route.params.title}</Text><Text style={styles.channelSubtitle}>Tap for chat info</Text></Pressable>
-          <Pressable accessibilityRole="button" accessibilityState={{ expanded: searchOpen }} accessibilityLabel={searchOpen ? "Close message search" : "Search messages"} onPress={() => { setSearchOpen((current) => !current); if (searchOpen) setSearchQuery(''); }}><Text style={styles.headerAction}>⌕</Text></Pressable>
+          <View style={styles.channelBadge}><Feather name="hash" size={20} color={theme.colors.primary} /></View>
+          <Pressable accessibilityRole="button" onPress={() => navigation.navigate('ChannelInfo', { channelId, title: route.params.title })} accessibilityLabel={`Open channel info for ${route.params.title}`} style={styles.channelCopy}><Text style={styles.channelTitle}>{route.params.title}</Text><Text style={styles.channelSubtitle}>Channel info</Text></Pressable>
+          <Pressable style={styles.iconButton} accessibilityRole="button" accessibilityState={{ expanded: searchOpen }} accessibilityLabel={searchOpen ? "Close message search" : "Search messages"} onPress={() => { setSearchOpen((current) => !current); if (searchOpen) setSearchQuery(''); }}><Feather name={searchOpen ? "x" : "search"} color={theme.colors.primary} size={21} /></Pressable>
         </View>
         <View style={styles.statusBar}>
           <View style={[styles.statusDot, connection === 'connected' && styles.connectedDot]} />
-          <Text style={styles.statusText}>{connection === 'connected' ? 'Live conversation' : connection === 'reconnecting' || connection === 'connecting' ? 'Connecting…' : 'Offline mode'}</Text>
+          <Text style={styles.statusText}>{connection === 'connected' ? 'Live conversation' : connection === 'reconnecting' || connection === 'connecting' ? 'Connecting…' : 'Live updates unavailable'}</Text>
           {connection === 'connecting' || connection === 'reconnecting' ? <ActivityIndicator color={theme.colors.primary} size="small" /> : null}
         </View>
         {searchOpen ? (
@@ -150,11 +139,18 @@ export function ConversationDetailScreen({ route, navigation }: Props): React.JS
             return (
             <View>
               {isNewMessageDay(item, visibleMessages[index - 1]) ? <View style={styles.dateDivider}><Text style={styles.dateLabel}>{formatMessageDate(item.created_at)}</Text></View> : null}
-            <Pressable onLongPress={() => showMessageActions(item)} style={({ pressed }) => [styles.messageRow, own && styles.ownRow, pressed && styles.messagePressed]}>
+            <View style={[styles.messageRow, own && styles.ownRow]}>
                       <View style={[styles.message, own && styles.ownMessage]}>
                 <View style={styles.messageHeader}>
                   {!own ? <Text style={styles.sender}>{item.sender_details.full_name || item.sender_details.username}</Text> : null}
                   <Text style={styles.time}>{new Date(item.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Message actions"
+                    accessibilityState={{ expanded: actionMessageId === item.id }}
+                    onPress={() => setActionMessageId((current) => current === item.id ? null : item.id)}
+                    style={styles.messageMenu}
+                  ><Feather name="more-horizontal" color={theme.colors.mutedText} size={18} /></Pressable>
                 </View>
                 {item.parent_details ? <Text numberOfLines={1} style={styles.replyPreview}>Replying to {item.parent_details.sender_name}: {item.parent_details.content}</Text> : null}
                 <Text style={[styles.content, own && styles.ownContent]}>{item.is_deleted ? 'This message was deleted.' : item.content}</Text>
@@ -162,7 +158,16 @@ export function ConversationDetailScreen({ route, navigation }: Props): React.JS
                 {savedMessageIds.includes(item.id) ? <Text style={styles.savedLabel}>Saved for follow-up</Text> : null}
                 {own ? <Text style={styles.messageStatus}>{item.status === 'SENT' ? '✓' : '…'}</Text> : null}
               </View>
-            </Pressable>
+              {actionMessageId === item.id ? (
+                <View style={styles.messageActions}>
+                  <Pressable accessibilityRole="button" style={styles.messageAction} onPress={() => { setReplyTo(item); setActionMessageId(null); }}><Text style={styles.actionText}>Reply</Text></Pressable>
+                  <Pressable accessibilityRole="button" style={styles.messageAction} onPress={() => {
+                    setSavedMessageIds((current) => current.includes(item.id) ? current.filter((id) => id !== item.id) : [...current, item.id]);
+                    setActionMessageId(null);
+                  }}><Text style={styles.actionText}>{savedMessageIds.includes(item.id) ? 'Remove save' : 'Save'}</Text></Pressable>
+                </View>
+              ) : null}
+            </View>
             </View>
             );
           }}
@@ -177,10 +182,9 @@ export function ConversationDetailScreen({ route, navigation }: Props): React.JS
         ) : null}
         {error || sendError ? <Text accessibilityRole="alert" style={styles.inlineError}>{sendError || error}</Text> : null}
         <View style={styles.composer}>
-          <Pressable accessibilityLabel="Message attachments" onPress={() => Alert.alert('Attachments', 'File sharing will be connected when the backend upload contract is available.')} style={styles.composerAction}><Text style={styles.composerActionText}>＋</Text></Pressable>
           <TextInput accessibilityLabel="Message" editable={!sending} multiline onChangeText={updateContent} placeholder="Share an update with your team..." placeholderTextColor={theme.colors.mutedText} value={content} style={styles.input} />
           <Pressable accessibilityRole="button" accessibilityLabel="Send message" disabled={sending || !content.trim()} onPress={() => void send()} style={({ pressed }) => [styles.send, pressed && styles.pressed, (!content.trim() || sending) && styles.disabled]}>
-            <Text style={styles.sendText}>{sending ? '…' : '↑'}</Text>
+            <Feather name={sending ? 'clock' : 'send'} color={theme.colors.surface} size={19} />
           </Pressable>
         </View>
       </Screen>
@@ -191,13 +195,12 @@ export function ConversationDetailScreen({ route, navigation }: Props): React.JS
 const styles = StyleSheet.create({
   keyboard: { flex: 1 },
   empty: { flex: 1 },
+  iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: theme.colors.primaryTint },
   channelHeader: { alignItems: 'center', borderBottomColor: theme.colors.border, borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row', marginBottom: theme.spacing.xs, paddingBottom: theme.spacing.sm },
-  channelBadge: { alignItems: 'center', backgroundColor: '#E7EAF0', borderRadius: 21, height: 42, justifyContent: 'center', width: 42 },
-  channelBadgeText: { color: theme.colors.primary, fontSize: 18, fontWeight: '700' },
+  channelBadge: { alignItems: 'center', backgroundColor: theme.colors.primaryTint, borderRadius: 14, height: 42, justifyContent: 'center', width: 42 },
   channelCopy: { flex: 1, marginLeft: theme.spacing.sm },
   channelTitle: { ...theme.typography.body, color: theme.colors.text, fontWeight: '700' },
   channelSubtitle: { ...theme.typography.caption, color: theme.colors.mutedText, marginTop: 2 },
-  headerAction: { color: theme.colors.primary, fontSize: 24, paddingHorizontal: theme.spacing.sm },
   statusBar: { alignItems: 'center', flexDirection: 'row', gap: theme.spacing.xs, paddingBottom: theme.spacing.sm },
   statusDot: { backgroundColor: theme.colors.disabled, borderRadius: 4, height: 8, width: 8 },
   connectedDot: { backgroundColor: '#12B76A' },
@@ -207,19 +210,21 @@ const styles = StyleSheet.create({
   resultCount: { ...theme.typography.caption, color: theme.colors.mutedText, paddingHorizontal: theme.spacing.xs },
   messages: { paddingBottom: theme.spacing.sm },
   dateDivider: { alignItems: 'center', paddingVertical: theme.spacing.sm },
-  dateLabel: { ...theme.typography.caption, backgroundColor: '#E1E5EB', borderRadius: 12, color: theme.colors.mutedText, overflow: 'hidden', paddingHorizontal: theme.spacing.sm, paddingVertical: 3 },
-  messageRow: { alignItems: 'flex-start', marginBottom: 3 },
+  dateLabel: { ...theme.typography.caption, backgroundColor: theme.colors.primaryTint, borderRadius: 12, color: theme.colors.mutedText, overflow: 'hidden', paddingHorizontal: theme.spacing.sm, paddingVertical: 3 },
+  messageRow: { alignItems: 'flex-start', marginBottom: 10 },
   ownRow: { alignItems: 'flex-end' },
-  messagePressed: { opacity: 0.8 },
-  message: { backgroundColor: '#E7E9ED', borderRadius: 16, borderTopLeftRadius: 5, maxWidth: '88%', paddingHorizontal: theme.spacing.sm, paddingVertical: 7 },
-  ownMessage: { backgroundColor: '#DCE4F0', borderTopLeftRadius: 16, borderTopRightRadius: 5 },
+  message: { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderWidth: 1, borderRadius: 17, borderTopLeftRadius: 5, maxWidth: '91%', paddingHorizontal: 12, paddingVertical: 8 },
+  ownMessage: { backgroundColor: theme.colors.primaryTint, borderTopLeftRadius: 16, borderTopRightRadius: 5 },
   messageHeader: { alignItems: 'center', flexDirection: 'row', gap: theme.spacing.sm },
   sender: { ...theme.typography.caption, color: theme.colors.primary, fontWeight: '700' },
-  ownSender: { color: '#DDE3EE' },
   content: { ...theme.typography.body, color: theme.colors.text, marginTop: theme.spacing.xs },
   ownContent: { color: theme.colors.text },
   time: { ...theme.typography.caption, color: theme.colors.mutedText },
-  messageStatus: { ...theme.typography.caption, color: theme.colors.primary, fontSize: 11, marginLeft: 3, marginTop: -12, textAlign: 'right' },
+  messageStatus: { ...theme.typography.caption, color: theme.colors.primary, fontSize: 11, marginLeft: 3, marginTop: 2, textAlign: 'right' },
+  messageMenu: { minWidth: 44, minHeight: 36, justifyContent: 'center', alignItems: 'center' },
+  messageActions: { flexDirection: 'row', gap: 6, marginTop: 4 },
+  messageAction: { backgroundColor: theme.colors.surface, borderRadius: 10, minHeight: 40, justifyContent: 'center', paddingHorizontal: 12 },
+  actionText: { ...theme.typography.caption, color: theme.colors.primary, fontWeight: '700' },
   reactions: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.xs, marginTop: theme.spacing.sm },
   reaction: { backgroundColor: '#E5EAF1', borderColor: theme.colors.border, borderRadius: 12, borderWidth: 1, paddingHorizontal: theme.spacing.sm, paddingVertical: 2 },
   reactionText: { ...theme.typography.caption, color: theme.colors.mutedText, fontSize: 11 },
@@ -234,11 +239,8 @@ const styles = StyleSheet.create({
   cancel: { color: theme.colors.mutedText, fontSize: 24, paddingHorizontal: theme.spacing.xs },
   inlineError: { ...theme.typography.caption, color: theme.colors.danger, marginBottom: theme.spacing.sm },
   composer: { alignItems: 'flex-end', borderTopColor: theme.colors.border, borderTopWidth: StyleSheet.hairlineWidth, flexDirection: 'row', gap: theme.spacing.xs, paddingTop: theme.spacing.sm },
-  composerAction: { alignItems: 'center', backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderRadius: 22, borderWidth: 1, height: 44, justifyContent: 'center', width: 44 },
-  composerActionText: { color: theme.colors.primary, fontSize: 25, fontWeight: '300' },
   input: { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderRadius: 22, borderWidth: 1, color: theme.colors.text, flex: 1, maxHeight: 120, minHeight: 44, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.sm },
   send: { alignItems: 'center', backgroundColor: theme.colors.primary, borderRadius: 22, height: 44, justifyContent: 'center', width: 44 },
   pressed: { opacity: 0.8 },
   disabled: { backgroundColor: theme.colors.disabled },
-  sendText: { color: theme.colors.surface, fontSize: 22, fontWeight: '700' },
 });

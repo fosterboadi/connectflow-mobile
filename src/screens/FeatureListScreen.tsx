@@ -55,7 +55,7 @@ export function FeatureListScreen({ route, navigation }: Props): React.JSX.Eleme
         renderItem={({ item }) => {
           const content = <View style={styles.row}>{feature.fields.map((field) => <View key={field} style={styles.field}><Text style={styles.label}>{field.replaceAll('_', ' ')}</Text><Text style={styles.value}>{valueAt(item, field)}</Text></View>)}</View>;
           return feature.key === 'projects' && typeof item.id === 'string'
-            ? <Pressable onPress={() => navigation.navigate('ProjectDetail', { projectId: item.id as string, title: String(item.name ?? 'Project') })}>{content}</Pressable>
+            ? <Pressable accessibilityRole="button" onPress={() => navigation.navigate('ProjectDetail', { projectId: item.id as string, title: String(item.name ?? 'Project') })}>{content}</Pressable>
             : content;
         }}
       />
@@ -65,7 +65,7 @@ export function FeatureListScreen({ route, navigation }: Props): React.JSX.Eleme
 
 const styles = StyleSheet.create({
   description: { ...theme.typography.body, color: theme.colors.mutedText, marginBottom: theme.spacing.md },
-  row: { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderRadius: 10, borderWidth: 1, marginBottom: theme.spacing.sm, padding: theme.spacing.md },
+  row: { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderRadius: 15, borderWidth: 1, marginBottom: theme.spacing.sm, padding: theme.spacing.md },
   field: { marginBottom: theme.spacing.sm },
   label: { ...theme.typography.caption, color: theme.colors.mutedText, textTransform: 'capitalize' },
   value: { ...theme.typography.body, color: theme.colors.text, marginTop: 2 },

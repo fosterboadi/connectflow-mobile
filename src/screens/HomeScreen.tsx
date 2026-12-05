@@ -1,3 +1,4 @@
+import Feather from '@expo/vector-icons/Feather';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -19,25 +20,26 @@ export function HomeScreen({ navigation }: Props): React.JSX.Element {
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <Text style={styles.eyebrow}>CONNECTFLOW WORKSPACE</Text>
-        <Text style={styles.title}>Good to see you{user?.first_name ? `, ${user.first_name}` : ''}</Text>
-        <Text style={styles.subtitle}>Jump back into your work or explore a workspace area.</Text>
+        <View style={styles.intro}>
+          <Feather name="grid" size={24} color={theme.colors.railText} />
+          <Text accessibilityRole="header" style={styles.title}>Workspace</Text>
+          {user?.first_name ? <Text style={styles.subtitle}>Welcome back, {user.first_name}.</Text> : null}
+        </View>
 
         <View style={styles.quickActions}>
-          <Pressable accessibilityRole="button" onPress={() => navigation.navigate('Conversations')} style={({ pressed }) => [styles.quickAction, styles.messagesAction, pressed && styles.pressed]}>
-            <Text style={styles.quickIcon}>✦</Text>
-            <Text style={styles.quickTitle}>Messages</Text>
-            <Text style={styles.quickCopy}>Chat with your team</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Projects" onPress={() => navigation.navigate('FeatureList', { featureKey: 'projects' })} style={({ pressed }) => [styles.quickAction, styles.messagesAction, pressed && styles.pressed]}>
+            <Feather name="folder" size={23} color={theme.colors.surface} />
+            <Text style={styles.quickTitle}>Projects</Text>
+            <Text style={styles.quickCopy}>Browse shared projects</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" onPress={() => navigation.navigate('Notifications')} style={({ pressed }) => [styles.quickAction, pressed && styles.pressed]}>
-            <Text style={styles.quickIcon}>◷</Text>
-            <Text style={styles.quickTitleDark}>Notifications</Text>
-            <Text style={styles.quickCopyDark}>Recent activity</Text>
+          <Pressable accessibilityRole="button" onPress={() => navigation.navigate('FeatureList', { featureKey: 'tasks' })} style={({ pressed }) => [styles.quickAction, pressed && styles.pressed]}>
+            <Feather name="check-square" size={23} color={theme.colors.primary} />
+            <Text style={styles.quickTitleDark}>Tasks</Text>
+            <Text style={styles.quickCopyDark}>Browse project tasks</Text>
           </Pressable>
         </View>
 
         <Text style={styles.sectionTitle}>Workspace areas</Text>
-        <Text style={styles.sectionCopy}>Choose an area to see its tools.</Text>
         {grouped.map(({ group, features }) => {
           const isOpen = openGroup === group;
           return (
@@ -72,19 +74,17 @@ export function HomeScreen({ navigation }: Props): React.JSX.Element {
 
 const styles = StyleSheet.create({
   content: { paddingBottom: theme.spacing.xl },
-  eyebrow: { ...theme.typography.caption, color: theme.colors.primary, fontWeight: '700', letterSpacing: 1 },
-  title: { ...theme.typography.title, color: theme.colors.text, marginTop: theme.spacing.sm },
-  subtitle: { ...theme.typography.body, color: theme.colors.mutedText, marginTop: theme.spacing.sm },
+  intro: { backgroundColor: theme.colors.ink, borderRadius: 20, padding: 20 },
+  title: { ...theme.typography.title, color: theme.colors.surface, marginTop: theme.spacing.sm },
+  subtitle: { ...theme.typography.body, color: theme.colors.railText, marginTop: theme.spacing.sm },
   quickActions: { flexDirection: 'row', gap: theme.spacing.sm, marginTop: theme.spacing.lg },
   quickAction: { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderRadius: 14, borderWidth: 1, flex: 1, minHeight: 132, padding: theme.spacing.md },
   messagesAction: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
-  quickIcon: { color: theme.colors.surface, fontSize: 22, fontWeight: '700' },
   quickTitle: { ...theme.typography.heading, color: theme.colors.surface, marginTop: theme.spacing.sm },
   quickCopy: { ...theme.typography.caption, color: '#DDE3EE', marginTop: theme.spacing.xs },
   quickTitleDark: { ...theme.typography.heading, color: theme.colors.text, marginTop: theme.spacing.sm },
   quickCopyDark: { ...theme.typography.caption, color: theme.colors.mutedText, marginTop: theme.spacing.xs },
   sectionTitle: { ...theme.typography.heading, color: theme.colors.text, marginTop: theme.spacing.xl },
-  sectionCopy: { ...theme.typography.caption, color: theme.colors.mutedText, marginTop: theme.spacing.xs },
   group: { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderRadius: 12, borderWidth: 1, marginTop: theme.spacing.sm, overflow: 'hidden' },
   groupHeader: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', minHeight: 62, paddingHorizontal: theme.spacing.md },
   groupHeading: { flex: 1 },
