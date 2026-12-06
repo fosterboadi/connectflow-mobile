@@ -15,6 +15,7 @@ import { ChannelInfoScreen } from '../screens/ChannelInfoScreen';
 import { NotificationsScreen } from '../screens/NotificationsScreen';
 import { WorkspaceSetupScreen, JoinProjectScreen } from '../screens/WorkspaceSetupScreen';
 import { StartDirectScreen } from '../screens/StartDirectScreen';
+import { CreateTicketScreen } from '../screens/CreateTicketScreen';
 import { HomeScreen } from '../screens/HomeScreen';
 import { FeatureListScreen } from '../screens/FeatureListScreen';
 import { ProjectDetailScreen } from '../screens/ProjectDetailScreen';
@@ -86,6 +87,7 @@ function AppNavigator(): React.JSX.Element {
     >
       <AppStack.Screen name="Conversations" component={ConversationsScreen} options={{ headerShown: false }} />
       <AppStack.Screen name="Home" component={HomeScreen} options={{ headerShown: false }} />
+      <AppStack.Screen name="CreateTicket" component={CreateTicketScreen} options={{ title: 'New support ticket' }} />
       <AppStack.Screen name="StartDirect" component={StartDirectScreen} options={{ title: 'New direct message' }} />
       <AppStack.Screen name="JoinProject" component={JoinProjectScreen} options={{ title: 'Join a project' }} />
       <AppStack.Screen name="FeatureList" component={FeatureListScreen} options={({ route }) => ({ title: featureCatalog.find(item => item.key === route.params.featureKey)?.title ?? 'Workspace' })} />

@@ -31,6 +31,7 @@ const activeDestinations: Record<keyof AppStackParamList, Destination> = {
   Home: 'Home',
   JoinProject: 'Home',
   StartDirect: 'Conversations',
+  CreateTicket: 'Home',
   FeatureList: 'Home',
   ProjectDetail: 'Home',
   Notifications: 'Notifications',
