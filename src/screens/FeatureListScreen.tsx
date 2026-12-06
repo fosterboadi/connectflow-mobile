@@ -139,6 +139,7 @@ export function FeatureListScreen({ route, navigation }: Props): React.JSX.Eleme
           const id = String(item.id);
           return <Pressable accessibilityRole="button" onPress={() => {
             if (feature.key === 'projects') navigation.navigate('ProjectDetail', { projectId: id, title: String(item.name ?? 'Project') });
+            else if (feature.key === 'forms') navigation.navigate('WorkspaceForm', { formId: id });
             else navigation.push('FeatureList', { featureKey: feature.key, itemId: id });
           }}>{content}</Pressable>;
         }}
