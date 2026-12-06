@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
+import { apiClient } from '../api';
 import { Screen } from '../components/Screen';
 import type { AppStackParamList } from '../navigation/types';
 import { useAuth } from '../state/AuthContext';
@@ -13,6 +14,7 @@ type Props = NativeStackScreenProps<AppStackParamList, 'Settings'>;
 
 export function SettingsScreen({ navigation }: Props): React.JSX.Element {
   const { user, logout } = useAuth();
+  const [access, setAccess] = useState<{ billing: boolean; platform: boolean }>();
   const [signingOut, setSigningOut] = useState(false);
   const [pushEnabled, setPushEnabled] = useState<boolean | null>(null);
   const [pushPending, setPushPending] = useState(false);
@@ -25,6 +27,17 @@ export function SettingsScreen({ navigation }: Props): React.JSX.Element {
     void activityPushEnabled(String(user.id)).then((enabled) => {
       if (active) setPushEnabled(enabled);
     }).catch(() => { if (active) setPushEnabled(false); });
+    return () => { active = false; };
+  }, [user]);
+
+  useEffect(() => {
+    let active = true;
+    setAccess(undefined);
+    if (user) {
+      void apiClient.get<{ billing: boolean; platform: boolean }>('administration/access/').then((result) => {
+        if (active) setAccess(result);
+      }).catch(() => undefined);
+    }
     return () => { active = false; };
   }, [user]);
 
@@ -69,6 +82,8 @@ export function SettingsScreen({ navigation }: Props): React.JSX.Element {
       <View style={styles.card}>
         <SettingsAction icon="user" label="Profile and security" description="Edit your profile and check email verification." onPress={() => navigation.navigate('Profile')} />
         <SettingsAction icon="bell" label="Recent activity" description="See updates from your workspace." onPress={() => navigation.navigate('Notifications')} />
+        {access?.billing ? <SettingsAction icon="credit-card" label="Billing" onPress={() => navigation.navigate('Administration', { section: 'billing' })} /> : null}
+        {access?.platform ? <SettingsAction icon="shield" label="Platform administration" onPress={() => navigation.navigate('Administration', { section: 'platform' })} /> : null}
         {pushEnabled !== null ? <SettingsAction icon="bell" label={pushEnabled ? 'Disable push notifications' : 'Enable push notifications'}
           disabled={pushPending || signingOut} onPress={() => void togglePush()} /> : null}
         <SettingsAction icon="log-out" label={signingOut ? 'Signing out…' : 'Sign out'} disabled={signingOut || pushPending} onPress={() => void signOut()} />
@@ -79,7 +94,7 @@ export function SettingsScreen({ navigation }: Props): React.JSX.Element {
 }
 
 function SettingsAction({ icon, label, description, disabled, onPress }: {
-  icon: 'user' | 'bell' | 'log-out';
+  icon: 'user' | 'bell' | 'log-out' | 'credit-card' | 'shield';
   label: string;
   description?: string;
   disabled?: boolean;

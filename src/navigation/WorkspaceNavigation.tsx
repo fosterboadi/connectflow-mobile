@@ -52,6 +52,7 @@ const activeDestinations: Record<keyof AppStackParamList, Destination> = {
   ProjectDetail: 'Home',
   Notifications: 'Notifications',
   Settings: 'Settings',
+  Administration: 'Settings',
   Profile: 'Settings',
 };
 
