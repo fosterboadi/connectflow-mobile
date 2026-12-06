@@ -4,6 +4,7 @@ import { Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { env } from '../config';
+import type { ChannelPreference } from '../api/resources';
 import { chatApi } from '../api';
 import { RetryState } from '../components/RetryState';
 import { Screen } from '../components/Screen';
@@ -24,6 +25,8 @@ export function ChannelInfoScreen({ route }: Props): React.JSX.Element {
   const [messages, setMessages] = useState<Message[]>([]);
   const [tab, setTab] = useState<Tab>('overview');
   const [loading, setLoading] = useState(true);
+  const [preference, setPreference] = useState<ChannelPreference | null>(null);
+  const [savingPreference, setSavingPreference] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -42,6 +45,30 @@ export function ChannelInfoScreen({ route }: Props): React.JSX.Element {
   }, [route.params.channelId]);
 
   useEffect(() => { void load(); }, [load]);
+
+  useEffect(() => {
+    let active = true;
+    setPreference(null);
+    void chatApi.getPreferences(route.params.channelId).then((settings) => {
+      if (active) setPreference(settings);
+    }).catch((error: unknown) => {
+      if (active) setActionError(error instanceof Error ? error.message : 'Unable to load notification preferences.');
+    });
+    return () => { active = false; };
+  }, [route.params.channelId]);
+
+  async function updatePreference(changes: Partial<ChannelPreference>) {
+    if (savingPreference) return;
+    setSavingPreference(true);
+    setActionError(null);
+    try {
+      setPreference(await chatApi.updatePreferences(route.params.channelId, changes));
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Unable to save notification preferences.');
+    } finally {
+      setSavingPreference(false);
+    }
+  }
 
   const media = useMemo(() => messages.filter((message) => !message.is_deleted).flatMap((message) => message.attachments.filter((attachment) => attachment.is_image || attachment.is_video)), [messages]);
   const files = useMemo(() => messages.filter((message) => !message.is_deleted).flatMap((message) => message.attachments.filter((attachment) => !attachment.is_image && !attachment.is_video)), [messages]);
@@ -115,6 +142,16 @@ export function ChannelInfoScreen({ route }: Props): React.JSX.Element {
             <InfoRow label="Shared media" value={`${media.length} items`} onPress={() => setTab('media')} />
             <InfoRow label="Files" value={`${files.length} items`} onPress={() => setTab('files')} />
             <InfoRow label="Links" value={`${links.length} items`} onPress={() => setTab('links')} />
+            {preference ? <>
+              <Text style={styles.sectionTitle}>Notifications</Text>
+              <InfoRow disabled={savingPreference} label={preference.is_muted ? 'Unmute channel' : 'Mute channel'}
+                value={preference.is_muted ? 'Muted' : 'Sound enabled'} onPress={() => void updatePreference({ is_muted: !preference.is_muted })} />
+              {([['ALL', 'All messages'], ['MENTIONS', 'Mentions only'], ['DMS', 'Direct messages only'], ['NOTHING', 'No notifications']] as const).map(([value, label]) => (
+                <InfoRow key={value} disabled={savingPreference || preference.notification_level === value}
+                  label={label} value={preference.notification_level === value ? 'Selected' : 'Select'}
+                  onPress={() => void updatePreference({ notification_level: value })} />
+              ))}
+            </> : null}
             <Text style={styles.sectionTitle}>Chat actions</Text>
             <InfoRow label="Export chat" value={sharing ? 'Preparing…' : Platform.OS === 'web' ? 'Download a text copy' : 'Share a text copy'} onPress={() => { if (!sharing) void exportChat(); }} />
           </>
@@ -126,8 +163,8 @@ export function ChannelInfoScreen({ route }: Props): React.JSX.Element {
   );
 }
 
-function InfoRow({ label, value, onPress }: { label: string; value: string; onPress: () => void }): React.JSX.Element {
-  return <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.pressed]}><View style={styles.rowCopy}><Text style={styles.rowLabel}>{label}</Text><Text numberOfLines={2} style={styles.rowValue}>{value}</Text></View><Text style={styles.chevron}>›</Text></Pressable>;
+function InfoRow({ label, value, onPress, disabled }: { label: string; value: string; onPress: () => void; disabled?: boolean }): React.JSX.Element {
+  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.pressed]}><View style={styles.rowCopy}><Text style={styles.rowLabel}>{label}</Text><Text numberOfLines={2} style={styles.rowValue}>{value}</Text></View><Text style={styles.chevron}>›</Text></Pressable>;
 }
 
 function SharedItems({ tab, links, attachments, openLink }: {
