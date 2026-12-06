@@ -43,6 +43,9 @@ export function ConversationDetailScreen({ route, navigation }: Props): React.JS
   const [searchOpen, setSearchOpen] = useState(false);
   const [actionMessageId, setActionMessageId] = useState<string | null>(null);
   const [savedOnly, setSavedOnly] = useState(false);
+  const [messageEdit, setMessageEdit] = useState<{ id: string; text: string } | null>(null);
+  const [deleteConfirmation, setDeleteConfirmation] = useState<string | null>(null);
+  const [messageActionPending, setMessageActionPending] = useState(false);
   const [savingId, setSavingId] = useState<string | null>(null);
   const listRef = useRef<FlatList<Message> | null>(null);
   const scrollOnRender = useRef(true);
@@ -197,6 +200,40 @@ export function ConversationDetailScreen({ route, navigation }: Props): React.JS
     }
   }
 
+  async function editMessage() {
+    if (!messageEdit?.text.trim() || messageActionPending) return;
+    setMessageActionPending(true);
+    setSendError(null);
+    try {
+      const updated = await chatApi.editMessage(messageEdit.id, messageEdit.text.trim());
+      timelineRevision.current += 1;
+      setMessages((current) => current.map((item) => item.id === updated.id ? updated : item));
+      setMessageEdit(null);
+    } catch (requestError) {
+      setSendError(requestError instanceof Error ? requestError.message : 'Unable to edit the message.');
+    } finally {
+      setMessageActionPending(false);
+    }
+  }
+
+  async function deleteMessage(id: string) {
+    if (messageActionPending) return;
+    setMessageActionPending(true);
+    setSendError(null);
+    try {
+      await chatApi.deleteMessage(id);
+      timelineRevision.current += 1;
+      setMessages((current) => current.filter((item) => item.id !== id));
+      setReplyTo((current) => current?.id === id ? null : current);
+      setDeleteConfirmation(null);
+      setActionMessageId(null);
+    } catch (requestError) {
+      setSendError(requestError instanceof Error ? requestError.message : 'Unable to delete the message.');
+    } finally {
+      setMessageActionPending(false);
+    }
+  }
+
   function updateContent(value: string): void {
     setContent(value);
     socketRef.current?.send({ type: 'typing', message: '', is_typing: value.trim().length > 0 });
@@ -272,10 +309,26 @@ export function ConversationDetailScreen({ route, navigation }: Props): React.JS
               </View>
               {actionMessageId === item.id ? (
                 <View style={styles.messageActions}>
-                  <Pressable accessibilityRole="button" style={styles.messageAction} onPress={() => { setReplyTo(item); setActionMessageId(null); }}><Text style={styles.actionText}>Reply</Text></Pressable>
+                  <Pressable accessibilityRole="button" style={styles.messageAction} disabled={item.is_deleted} onPress={() => { setReplyTo(item); setActionMessageId(null); }}><Text style={styles.actionText}>Reply</Text></Pressable>
                   <Pressable accessibilityRole="button" style={styles.messageAction} disabled={Boolean(savingId) || item.is_deleted} onPress={() => void toggleSaved(item)}>
                     <Text style={styles.actionText}>{savingId === item.id ? 'Saving…' : item.is_starred ? 'Remove save' : 'Save message'}</Text>
                   </Pressable>
+                  {own && !item.is_deleted && ['TEXT', 'EMOJI'].includes(item.message_type) ? (
+                    <Pressable accessibilityRole="button" style={styles.messageAction} disabled={messageActionPending} onPress={() => {
+                      setSendError(null);
+                      setDeleteConfirmation(null);
+                      setMessageEdit({ id: item.id, text: item.content });
+                      setActionMessageId(null);
+                    }}><Text style={styles.actionText}>Edit message</Text></Pressable>
+                  ) : null}
+                  {own && !item.is_deleted ? (
+                    <Pressable accessibilityRole="button" style={styles.messageAction} disabled={messageActionPending} onPress={() => {
+                      setSendError(null);
+                      setMessageEdit(null);
+                      setDeleteConfirmation(item.id);
+                      setActionMessageId(null);
+                    }}><Text style={styles.actionText}>Delete message</Text></Pressable>
+                  ) : null}
                 </View>
               ) : null}
             </View>
@@ -292,12 +345,22 @@ export function ConversationDetailScreen({ route, navigation }: Props): React.JS
           </View>
         ) : null}
         {error || sendError ? <Text accessibilityRole="alert" style={styles.inlineError}>{sendError || error}</Text> : null}
-        <View style={styles.composer}>
+        {deleteConfirmation ? <View style={styles.replyBar}>
+          <Text style={styles.replyCopy}>Delete this message?</Text>
+          <Pressable accessibilityRole="button" disabled={messageActionPending} onPress={() => setDeleteConfirmation(null)}><Text style={styles.actionText}>Cancel</Text></Pressable>
+          <Pressable accessibilityRole="button" disabled={messageActionPending} onPress={() => void deleteMessage(deleteConfirmation)}><Text style={styles.actionText}>Delete</Text></Pressable>
+        </View> : null}
+        {messageEdit ? <View style={styles.composer}>
+          <TextInput accessibilityLabel="Edit message text" multiline editable={!messageActionPending} value={messageEdit.text}
+            onChangeText={(text) => setMessageEdit((current) => current ? { ...current, text } : null)} style={styles.input} />
+          <Pressable accessibilityRole="button" disabled={messageActionPending} onPress={() => setMessageEdit(null)}><Text style={styles.actionText}>Cancel</Text></Pressable>
+          <Pressable accessibilityRole="button" disabled={messageActionPending || !messageEdit.text.trim()} onPress={() => void editMessage()}><Text style={styles.actionText}>Save</Text></Pressable>
+        </View> : <View style={styles.composer}>
           <TextInput accessibilityLabel="Message" editable={!sending} multiline onChangeText={updateContent} placeholder="Share an update with your team..." placeholderTextColor={theme.colors.mutedText} value={content} style={styles.input} />
           <Pressable accessibilityRole="button" accessibilityLabel="Send message" disabled={sending || !content.trim()} onPress={() => void send()} style={({ pressed }) => [styles.send, pressed && styles.pressed, (!content.trim() || sending) && styles.disabled]}>
             <Feather name={sending ? 'clock' : 'send'} color={theme.colors.surface} size={19} />
           </Pressable>
-        </View>
+        </View>}
       </Screen>
     </KeyboardAvoidingView>
   );

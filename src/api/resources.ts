@@ -57,6 +57,14 @@ export const chatApi = {
     return apiClient.post<void>(`channels/${encodeURIComponent(channelId)}/mark_read/`, { message_id: messageId });
   },
 
+  editMessage(messageId: string, content: string): Promise<Message> {
+    return apiClient.patch(`messages/${encodeURIComponent(messageId)}/`, { content });
+  },
+
+  deleteMessage(messageId: string): Promise<void> {
+    return apiClient.delete(`messages/${encodeURIComponent(messageId)}/`);
+  },
+
   toggleSavedMessage(messageId: string): Promise<{ is_starred: boolean }> {
     return apiClient.post(`messages/${encodeURIComponent(messageId)}/star/`);
   },
