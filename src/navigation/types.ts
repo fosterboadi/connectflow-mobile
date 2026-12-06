@@ -20,7 +20,7 @@ export type AppStackParamList = {
   Conversations: undefined;
   ConversationDetail: { channelId: string; title: string };
   ChannelInfo: { channelId: string; title: string };
-  Notifications: undefined;
+  Notifications: { notificationId?: string } | undefined;
   Profile: undefined;
   Settings: undefined;
 };

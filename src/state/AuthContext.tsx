@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 
 import { apiClient, profileApi } from '../api';
 import { authService, authStorage, type AuthSession } from '../auth';
+import { disableActivityPush } from '../notifications/service';
 import type { User } from '../types/api';
 
 type AuthContextValue = {
@@ -68,9 +69,10 @@ export function AuthProvider({ children }: PropsWithChildren): React.JSX.Element
   const register = useCallback((email: string, password: string) => authService.register(email.trim(), password), []);
 
   const logout = useCallback(async () => {
+    if (session) await disableActivityPush(String(session.user.id)).catch(() => undefined);
     await authService.logout();
     setSession(null);
-  }, []);
+  }, [session]);
 
   const updateUser = useCallback(async (changes: Partial<Pick<User, 'first_name' | 'last_name' | 'professional_role' | 'bio' | 'timezone'>>) => {
     if (!session) throw new Error('You must be signed in to update your profile.');
