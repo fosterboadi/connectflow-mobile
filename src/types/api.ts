@@ -84,6 +84,8 @@ export type Call = {
   created_at: string;
 };
 
+export type ProjectMember = Pick<User, 'id' | 'username' | 'full_name'>;
+
 export type ProjectMilestone = {
   id: string;
   project: string;

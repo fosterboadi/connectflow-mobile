@@ -1,5 +1,5 @@
 import { apiClient } from './client';
-import type { Channel, Message, Notification, Project, ProjectTask, User } from '../types/api';
+import type { Channel, Message, Notification, Project, ProjectMember, ProjectMilestone, ProjectTask, User } from '../types/api';
 import { env } from '../config';
 import { collectionResults } from './response';
 
@@ -99,9 +99,22 @@ export const projectApi = {
     return listApiRecords(`project-tasks/?project=${encodeURIComponent(projectId)}`);
   },
 
-  updateTaskStatus(id: string, status: string): Promise<ProjectTask> {
-    return apiClient.patch(`project-tasks/${encodeURIComponent(id)}/`, { status });
+  members(projectId: string): Promise<ProjectMember[]> {
+    return apiClient.get(`projects/${encodeURIComponent(projectId)}/members/`);
   },
+
+  updateTask(id: string, changes: { status: string } | { assigned_to: ProjectMember['id'] | null }): Promise<ProjectTask> {
+    return apiClient.patch(`project-tasks/${encodeURIComponent(id)}/`, changes);
+  },
+
+  createMilestone(projectId: string, title: string, targetDate: string): Promise<ProjectMilestone> {
+    return apiClient.post('project-milestones/', { project: projectId, title, target_date: targetDate });
+  },
+
+  updateMilestone(id: string, completed: boolean): Promise<ProjectMilestone> {
+    return apiClient.patch(`project-milestones/${encodeURIComponent(id)}/`, { is_completed: completed });
+  },
+
 
   createTask(input: Pick<ProjectTask, 'project' | 'title' | 'description' | 'status' | 'due_date'>): Promise<ProjectTask> {
     return apiClient.post<ProjectTask>('project-tasks/', input);
