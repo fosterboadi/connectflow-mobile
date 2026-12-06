@@ -16,6 +16,7 @@ import { NotificationsScreen } from '../screens/NotificationsScreen';
 import { WorkspaceSetupScreen, JoinProjectScreen } from '../screens/WorkspaceSetupScreen';
 import { StartDirectScreen } from '../screens/StartDirectScreen';
 import { CreateTicketScreen } from '../screens/CreateTicketScreen';
+import { WorkspaceSearchScreen, MemberProfileScreen } from '../screens/WorkspaceSearchScreen';
 import { BookingsScreen } from '../screens/BookingsScreen';
 import { TimeOffScreen } from '../screens/TimeOffScreen';
 import { ProjectMeetingsScreen } from '../screens/ProjectMeetingsScreen';
@@ -92,6 +93,8 @@ function AppNavigator(): React.JSX.Element {
       <AppStack.Screen name="Home" component={HomeScreen} options={{ headerShown: false }} />
       <AppStack.Screen name="CreateTicket" component={CreateTicketScreen} options={{ title: 'New support ticket' }} />
       <AppStack.Screen name="StartDirect" component={StartDirectScreen} options={{ title: 'New direct message' }} />
+      <AppStack.Screen name="WorkspaceSearch" component={WorkspaceSearchScreen} options={{ title: 'Search workspace' }} />
+      <AppStack.Screen name="MemberProfile" component={MemberProfileScreen} options={{ title: 'Member profile' }} />
       <AppStack.Screen name="Bookings" component={BookingsScreen} options={{ title: 'Resource bookings' }} />
       <AppStack.Screen name="TimeOff" component={TimeOffScreen} options={{ title: 'Time off' }} />
       <AppStack.Screen name="ProjectMeetings" component={ProjectMeetingsScreen} options={{ title: 'Project meetings' }} />

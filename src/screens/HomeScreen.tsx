@@ -26,6 +26,10 @@ export function HomeScreen({ navigation }: Props): React.JSX.Element {
           {user?.first_name ? <Text style={styles.subtitle}>Welcome back, {user.first_name}.</Text> : null}
         </View>
 
+        <Pressable accessibilityRole="button" onPress={() => navigation.navigate('WorkspaceSearch')} style={styles.featureRow}>
+          <Text style={styles.featureTitle}>Search people, channels, and projects</Text>
+        </Pressable>
+
         <View style={styles.quickActions}>
           <Pressable accessibilityRole="button" accessibilityLabel="Projects" onPress={() => navigation.navigate('FeatureList', { featureKey: 'projects' })} style={({ pressed }) => [styles.quickAction, styles.messagesAction, pressed && styles.pressed]}>
             <Feather name="folder" size={23} color={theme.colors.surface} />
