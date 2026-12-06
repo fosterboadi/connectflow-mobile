@@ -69,6 +69,7 @@ export function HomeScreen({ navigation }: Props): React.JSX.Element {
                     <Pressable key={feature.key} accessibilityRole="button" onPress={() => {
                       if (feature.key === 'time-off') navigation.navigate('TimeOff');
                       else if (feature.key === 'bookings') navigation.navigate('Bookings');
+                      else if (feature.key === 'documents') navigation.navigate('Documents');
                       else navigation.navigate('FeatureList', { featureKey: feature.key });
                     }} style={({ pressed }) => [styles.featureRow, pressed && styles.pressed]}>
                       <View style={styles.featureText}>
