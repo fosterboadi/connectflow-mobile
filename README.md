@@ -83,3 +83,10 @@ npm run build:android
 ```
 
 Download the APK from the EAS build page when the build completes, then open it on an Android device to install it. Configure the same `EXPO_PUBLIC_*` values in EAS environment variables before building a production-ready binary.
+### Native channel calls
+
+Start a voice or video call from the conversation header. Invitees open the call invitation from Activity and explicitly join before the app enables media. The native WebRTC module requires a custom Android or iOS build. The Expo web export continues to use the existing Django browser call workflow.
+
+Set `EXPO_PUBLIC_WS_URL` to the backend's secure WebSocket origin (`wss://`). Django accepts an optional `CONNECTFLOW_CALL_ICE_SERVERS` JSON array of WebRTC ICE server objects. Use an authenticated TURN relay for networks where peer-to-peer connectivity is blocked. Keep TURN server secrets on the backend and use restricted credentials that may be shared with participants. Without this setting, the app uses a STUN server for direct connectivity.
+
+Build the Android preview using the repository's `npm run build:android` command with an authenticated Expo account. Test with two signed-in devices in the same channel. Verify voice and video in both directions, permission denial, microphone mute, camera toggle, invitation decline, and end-call cleanup. Repeat on separate networks with TURN configured.

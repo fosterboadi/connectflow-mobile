@@ -27,6 +27,7 @@ type Props = PropsWithChildren<{
 const activeDestinations: Record<keyof AppStackParamList, Destination> = {
   Conversations: 'Conversations',
   ConversationDetail: 'Conversations',
+  NativeCall: 'Conversations',
   ChannelInfo: 'Conversations',
   Home: 'Home',
   JoinProject: 'Home',

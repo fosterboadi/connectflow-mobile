@@ -17,7 +17,13 @@
     "plugins": [
       "expo-asset",
       "expo-notifications",
-      ["expo-av", { "microphonePermission": "Allow ConnectFlow to record voice messages." }]
+      [
+        "expo-av",
+        {
+          "microphonePermission": "Allow ConnectFlow to record voice messages."
+        }
+      ],
+      "@config-plugins/react-native-webrtc"
     ],
     "extra": {
       "eas": {
