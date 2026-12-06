@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
+import { env } from '../config';
 import { chatApi } from '../api';
 import { RetryState } from '../components/RetryState';
 import { Screen } from '../components/Screen';
@@ -42,8 +43,8 @@ export function ChannelInfoScreen({ route }: Props): React.JSX.Element {
 
   useEffect(() => { void load(); }, [load]);
 
-  const media = useMemo(() => messages.flatMap((message) => message.attachments.filter((attachment) => attachment.is_image || attachment.is_video)), [messages]);
-  const files = useMemo(() => messages.flatMap((message) => message.attachments.filter((attachment) => !attachment.is_image && !attachment.is_video)), [messages]);
+  const media = useMemo(() => messages.filter((message) => !message.is_deleted).flatMap((message) => message.attachments.filter((attachment) => attachment.is_image || attachment.is_video)), [messages]);
+  const files = useMemo(() => messages.filter((message) => !message.is_deleted).flatMap((message) => message.attachments.filter((attachment) => !attachment.is_image && !attachment.is_video)), [messages]);
   const links = useMemo(() => Array.from(new Set(messages.filter((message) => !message.is_deleted).flatMap((message) => webLinks(message.content)))), [messages]);
 
   async function exportChat(): Promise<void> {
@@ -78,7 +79,7 @@ export function ChannelInfoScreen({ route }: Props): React.JSX.Element {
   async function openLink(value: string) {
     setActionError(null);
     try {
-      const url = new URL(value);
+      const url = new URL(value, env.apiUrl || undefined);
       if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new Error('Unsupported link');
       await Linking.openURL(url.href);
     } catch {
