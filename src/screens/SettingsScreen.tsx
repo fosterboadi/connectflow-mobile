@@ -1,11 +1,12 @@
 import Feather from '@expo/vector-icons/Feather';
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { Screen } from '../components/Screen';
 import type { AppStackParamList } from '../navigation/types';
 import { useAuth } from '../state/AuthContext';
+import { activityPushEnabled, enableActivityPush, disableActivityPush } from '../notifications/service';
 import { theme } from '../theme';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'Settings'>;
@@ -13,8 +14,34 @@ type Props = NativeStackScreenProps<AppStackParamList, 'Settings'>;
 export function SettingsScreen({ navigation }: Props): React.JSX.Element {
   const { user, logout } = useAuth();
   const [signingOut, setSigningOut] = useState(false);
+  const [pushEnabled, setPushEnabled] = useState<boolean | null>(null);
+  const [pushPending, setPushPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const name = user?.full_name || user?.username || user?.email || 'ConnectFlow account';
+
+  useEffect(() => {
+    if (Platform.OS === 'web' || !user) return;
+    let active = true;
+    void activityPushEnabled(String(user.id)).then((enabled) => {
+      if (active) setPushEnabled(enabled);
+    }).catch(() => { if (active) setPushEnabled(false); });
+    return () => { active = false; };
+  }, [user]);
+
+  async function togglePush() {
+    if (!user || pushPending) return;
+    setPushPending(true);
+    setError(null);
+    try {
+      if (pushEnabled) await disableActivityPush(String(user.id));
+      else await enableActivityPush(String(user.id));
+      setPushEnabled(!pushEnabled);
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Unable to change push notifications.');
+    } finally {
+      setPushPending(false);
+    }
+  }
 
   async function signOut() {
     setSigningOut(true);
@@ -42,7 +69,9 @@ export function SettingsScreen({ navigation }: Props): React.JSX.Element {
       <View style={styles.card}>
         <SettingsAction icon="user" label="Profile and security" description="Edit your profile and check email verification." onPress={() => navigation.navigate('Profile')} />
         <SettingsAction icon="bell" label="Recent activity" description="See updates from your workspace." onPress={() => navigation.navigate('Notifications')} />
-        <SettingsAction icon="log-out" label={signingOut ? 'Signing out…' : 'Sign out'} disabled={signingOut} onPress={() => void signOut()} />
+        {pushEnabled !== null ? <SettingsAction icon="bell" label={pushEnabled ? 'Disable push notifications' : 'Enable push notifications'}
+          disabled={pushPending || signingOut} onPress={() => void togglePush()} /> : null}
+        <SettingsAction icon="log-out" label={signingOut ? 'Signing out…' : 'Sign out'} disabled={signingOut || pushPending} onPress={() => void signOut()} />
       </View>
       {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
     </Screen>

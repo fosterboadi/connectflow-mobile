@@ -12,7 +12,7 @@ import { StateView } from '../components/StateView';
 import type { Notification } from '../types/api';
 import { theme } from '../theme';
 
-export function NotificationsScreen({ navigation }: NativeStackScreenProps<AppStackParamList, 'Notifications'>): React.JSX.Element {
+export function NotificationsScreen({ navigation, route }: NativeStackScreenProps<AppStackParamList, 'Notifications'>): React.JSX.Element {
   const [items, setItems] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -79,7 +79,9 @@ export function NotificationsScreen({ navigation }: NativeStackScreenProps<AppSt
       ) : null}
       {error || actionError ? <Text accessibilityRole="alert" style={styles.error}>{actionError || error}</Text> : null}
       <FlatList
-        data={items}
+        data={route.params?.notificationId
+          ? [...items].sort((left, right) => Number(right.id === route.params?.notificationId) - Number(left.id === route.params?.notificationId))
+          : items}
         keyExtractor={(item) => item.id}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} />}
         ListEmptyComponent={<StateView title="You're all caught up" message="New notifications will appear here." />}
