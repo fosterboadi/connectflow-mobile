@@ -32,6 +32,8 @@ const activeDestinations: Record<keyof AppStackParamList, Destination> = {
   JoinProject: 'Home',
   EditWorkspaceForm: 'Home',
   WorkspaceForm: 'Home',
+  Documents: 'Home',
+  DocumentDetails: 'Home',
   ProjectFiles: 'Home',
   ProjectMembership: 'Home',
   ProjectMeetings: 'Home',
