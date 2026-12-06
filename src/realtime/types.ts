@@ -3,7 +3,9 @@ import type { Message } from '../types/api';
 export type ConnectionState = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'disconnected' | 'error';
 
 export type ChatSocketEvent =
-  | { type: 'chat_message'; message: string; message_id: string; sender_id: string | number; sender_name: string; status: string; timestamp: string }
+  | { type: 'chat_message'; message: string; message_id: string; sender_id: string | number; sender_name: string; status: string; timestamp: string; is_pinned?: boolean }
+  | { type: 'message_pinned' | 'message_unpinned'; message_id: string; is_pinned: boolean }
+  | { type: 'reaction_update'; message_id: string; reaction_records?: Message['reactions'] | null }
   | { type: 'message_update'; message_id: string; message: string }
   | { type: 'message_deleted'; message_id: string; deleted_at: string | null; deleted_by: string | number }
   | { type: 'typing'; sender_id: string | number; sender_name: string; is_typing: boolean }
@@ -67,6 +69,7 @@ export function socketEventToMessage(event: Extract<ChatSocketEvent, { type: 'ch
     parent_details: null,
     created_at: event.timestamp,
     is_deleted: false,
+    is_pinned: event.is_pinned ?? false,
     attachments: [],
     reactions: [],
   };

@@ -95,6 +95,10 @@ export class ApiClient {
     return this.request<T>(path, { ...options, method: 'DELETE' });
   }
 
+  put<T>(path: string, body?: RequestOptions['body'], options?: RequestOptions): Promise<T> {
+    return this.request<T>(path, { ...options, method: 'PUT', body });
+  }
+
   patch<T>(path: string, body?: RequestOptions['body'], options?: RequestOptions): Promise<T> {
     return this.request<T>(path, { ...options, body, method: 'PATCH' });
   }
