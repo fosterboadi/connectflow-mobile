@@ -3,6 +3,8 @@ import type { NavigatorScreenParams } from '@react-navigation/native';
 export type AuthStackParamList = { Login: undefined; Register: undefined };
 export type AppStackParamList = {
   Home: undefined;
+  JoinProject: undefined;
+  StartDirect: undefined;
   FeatureList: { featureKey: string; itemId?: string };
   ProjectDetail: { projectId: string; title: string };
   Conversations: undefined;

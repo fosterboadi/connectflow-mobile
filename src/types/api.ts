@@ -21,6 +21,7 @@ export type User = {
   theme: string;
   timezone: string;
   email_verified?: boolean;
+  organization?: string | null;
 };
 
 export type Channel = {

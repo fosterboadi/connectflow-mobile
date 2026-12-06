@@ -34,18 +34,20 @@ export function ConversationsScreen({ navigation }: Props): React.JSX.Element {
   const desktop = width >= 1100;
   const openChannel = (channelId: string, title: string) => navigation.navigate('ConversationDetail', { channelId, title });
 
-  if (!desktop) return <ConversationInbox openChannel={openChannel} />;
+  const newMessage = () => navigation.navigate('StartDirect');
+  if (!desktop) return <ConversationInbox openChannel={openChannel} newMessage={newMessage} />;
   return (
     <View style={styles.split}>
-      <View style={styles.inboxPane}><ConversationInbox openChannel={openChannel} compact /></View>
+      <View style={styles.inboxPane}><ConversationInbox openChannel={openChannel} newMessage={newMessage} compact /></View>
       <StateView title="Choose a conversation" message="Select a channel to read messages and reply." />
     </View>
   );
 }
 
-export function ConversationInbox({ openChannel, selected, compact = false }: {
+export function ConversationInbox({ openChannel, selected, compact = false, newMessage }: {
   openChannel: (id: string, title: string) => void;
   selected?: string;
+  newMessage?: () => void;
   compact?: boolean;
 }): React.JSX.Element {
   const [channels, setChannels] = useState<Channel[]>([]);

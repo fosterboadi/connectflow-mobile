@@ -39,6 +39,10 @@ export function HomeScreen({ navigation }: Props): React.JSX.Element {
           </Pressable>
         </View>
 
+        <Pressable accessibilityRole="button" onPress={() => navigation.navigate('JoinProject')} style={styles.quickAction}>
+          <Text style={styles.quickTitleDark}>Join a project</Text>
+        </Pressable>
+
         <Text style={styles.sectionTitle}>Workspace areas</Text>
         {grouped.map(({ group, features }) => {
           const isOpen = openGroup === group;

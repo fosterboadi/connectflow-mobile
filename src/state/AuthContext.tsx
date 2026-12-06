@@ -11,6 +11,8 @@ type AuthContextValue = {
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  reloadUser: () => Promise<User>;
+  setupWorkspace: (input: { code: string } | { name: string }) => Promise<void>;
   updateUser: (changes: Partial<Pick<User, 'first_name' | 'last_name' | 'professional_role' | 'bio' | 'timezone'>>) => Promise<void>;
 };
 
@@ -76,9 +78,24 @@ export function AuthProvider({ children }: PropsWithChildren): React.JSX.Element
     setSession((current) => current ? { ...current, user } : current);
   }, [session]);
 
+  const reloadUser = useCallback(async () => {
+    await authService.refreshVerification();
+    const token = await authService.refreshToken();
+    if (!token) throw new Error('Sign in again to continue.');
+    await authStorage.setToken(token);
+    const user = await authService.getCurrentUser();
+    setSession({ token, user });
+    return user;
+  }, []);
+
+  const setupWorkspace = useCallback(async (input: { code: string } | { name: string }) => {
+    const user = await apiClient.post<User>('users/workspace/', input);
+    setSession((current) => current ? { ...current, user } : current);
+  }, []);
+
   const value = useMemo(
-    () => ({ isAuthenticated: session !== null, isRestoring, user: session?.user ?? null, login, register, logout, updateUser }),
-    [isRestoring, login, register, logout, session, updateUser],
+    () => ({ isAuthenticated: session !== null, isRestoring, user: session?.user ?? null, login, register, logout, reloadUser, setupWorkspace, updateUser }),
+    [isRestoring, login, register, logout, reloadUser, setupWorkspace, session, updateUser],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

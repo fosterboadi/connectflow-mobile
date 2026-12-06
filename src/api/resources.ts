@@ -22,7 +22,21 @@ export async function listApiRecords<T>(endpoint: string): Promise<T[]> {
   throw new Error('The server repeated a page link.');
 }
 
+export type ChannelPreference = { notification_level: 'ALL' | 'MENTIONS' | 'DMS' | 'NOTHING'; is_muted: boolean };
+
 export const chatApi = {
+  startDirect(recipientId: User['id']): Promise<Channel> {
+    return apiClient.post('channels/direct/', { recipient_id: recipientId });
+  },
+
+  getPreferences(channelId: string): Promise<ChannelPreference> {
+    return apiClient.get(`channels/${encodeURIComponent(channelId)}/preferences/`);
+  },
+
+  updatePreferences(channelId: string, updates: Partial<ChannelPreference>): Promise<ChannelPreference> {
+    return apiClient.patch(`channels/${encodeURIComponent(channelId)}/preferences/`, updates);
+  },
+
   getSocketTicket(channelId: string): Promise<{ protocol: string }> {
     return apiClient.post(`channels/${encodeURIComponent(channelId)}/socket-ticket/`);
   },
@@ -73,6 +87,10 @@ export const profileApi = {
 };
 
 export const projectApi = {
+  join(accessCode: string): Promise<Project> {
+    return apiClient.post('projects/join/', { access_code: accessCode });
+  },
+
   get(id: string): Promise<Project> {
     return apiClient.get<Project>(`projects/${id}/`);
   },
