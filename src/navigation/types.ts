@@ -4,6 +4,7 @@ export type AuthStackParamList = { Login: undefined; Register: undefined };
 export type AppStackParamList = {
   Home: undefined;
   JoinProject: undefined;
+  ProjectMeetings: { projectId: string };
   StartDirect: undefined;
   CreateTicket: undefined;
   FeatureList: { featureKey: string; itemId?: string };

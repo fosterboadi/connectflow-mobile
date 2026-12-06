@@ -55,7 +55,9 @@ export function NotificationsScreen({ navigation }: NativeStackScreenProps<AppSt
       if (target.origin !== new URL(env.apiUrl).origin) throw new Error('This notification does not have a ConnectFlow link.');
       const channel = target.pathname.match(/^\/channels\/([a-f0-9-]{36})\/$/i);
       const project = target.pathname.match(/^\/organization\/projects\/([a-f0-9-]{36})\/$/i);
+      const meetings = target.pathname.match(/^\/organization\/projects\/([a-f0-9-]{36})\/meetings\/$/i);
       if (channel?.[1]) navigation.navigate('ConversationDetail', { channelId: channel[1], title: 'Conversation' });
+      else if (meetings?.[1]) navigation.navigate('ProjectMeetings', { projectId: meetings[1] });
       else if (project?.[1]) navigation.navigate('ProjectDetail', { projectId: project[1], title: 'Project' });
       else await Linking.openURL(target.href);
     } catch (requestError) {

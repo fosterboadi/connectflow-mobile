@@ -16,7 +16,7 @@ const taskStatuses = [
 
 type Props = NativeStackScreenProps<AppStackParamList, 'ProjectDetail'>;
 
-export function ProjectDetailScreen({ route }: Props): React.JSX.Element {
+export function ProjectDetailScreen({ route, navigation }: Props): React.JSX.Element {
   const [project, setProject] = useState<Project | null>(null);
   const [tasks, setTasks] = useState<ProjectTask[]>([]);
   const [title, setTitle] = useState('');
@@ -140,6 +140,9 @@ export function ProjectDetailScreen({ route }: Props): React.JSX.Element {
             <Text style={styles.description}>{project.description || 'No project description.'}</Text>
               <Text style={styles.meta}>Created {new Date(project.created_at).toLocaleDateString()}</Text>
             </View>
+            <Pressable accessibilityRole="button" style={styles.statusAction} onPress={() => navigation.navigate('ProjectMeetings', { projectId: project.id })}>
+              <Text style={styles.status}>Project meetings</Text>
+            </Pressable>
             <Text style={styles.sectionTitle}>Milestones</Text>
             {project.milestones.length === 0 ? <Text style={styles.muted}>No milestones yet.</Text> : project.milestones.map((milestone) => (
               <View key={milestone.id} style={styles.milestone}>
