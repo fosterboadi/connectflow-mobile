@@ -58,7 +58,7 @@ export function HomeScreen({ navigation }: Props): React.JSX.Element {
               {isOpen ? (
                 <View style={styles.groupBody}>
                   {features.map((feature) => (
-                    <Pressable key={feature.key} accessibilityRole="button" onPress={() => navigation.navigate('FeatureList', { featureKey: feature.key })} style={({ pressed }) => [styles.featureRow, pressed && styles.pressed]}>
+                    <Pressable key={feature.key} accessibilityRole="button" onPress={() => feature.key === 'time-off' ? navigation.navigate('TimeOff') : navigation.navigate('FeatureList', { featureKey: feature.key })} style={({ pressed }) => [styles.featureRow, pressed && styles.pressed]}>
                       <View style={styles.featureText}>
                         <Text style={styles.featureTitle}>{feature.title}</Text>
                         <Text numberOfLines={1} style={styles.featureDescription}>{feature.description}</Text>
