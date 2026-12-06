@@ -7,6 +7,7 @@ export type AppStackParamList = {
   TimeOff: undefined;
   Bookings: undefined;
   WorkspaceSearch: undefined;
+  MemberDirectory: undefined;
   MemberProfile: { memberId: string };
   ProjectMeetings: { projectId: string };
   StartDirect: undefined;
