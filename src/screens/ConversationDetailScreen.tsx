@@ -129,6 +129,11 @@ export function ConversationDetailScreen({ route, navigation }: Props): React.JS
         if (event.type === 'chat_message') {
           timelineRevision.current += 1;
           setMessages((current) => current.some((message) => message.id === event.message_id) ? current : [...current, socketEventToMessage(event, channelId)]);
+          if (focused.current && String(event.sender_id) !== String(user?.id)) {
+            void chatApi.markChannelRead(channelId, event.message_id).catch(() => {
+              if (focused.current) setError('The new message arrived, but its read status could not be updated.');
+            });
+          }
         } else if (event.type === 'message_update') {
           timelineRevision.current += 1;
           setMessages((current) => current.map((message) => message.id === event.message_id ? { ...message, content: event.message } : message));
