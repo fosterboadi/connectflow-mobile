@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { Button, StyleSheet, Text, View } from 'react-native';
+import { Button, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 
 import { apiClient } from '../api';
@@ -20,12 +20,16 @@ type Responsibility = {
   id: string; title: string; description: string; deadline: string;
   user_details: Person; status: string; can_complete: boolean;
 };
-type Data = { metrics: Metric[]; assignments: Assignment[]; reviews: Review[]; responsibilities: Responsibility[] };
+type Authoring = { can_create: boolean; metric_types: [string, string][]; members: { id: number; username: string }[] };
+type Data = { authoring: Authoring; metrics: Metric[]; assignments: Assignment[]; reviews: Review[]; responsibilities: Responsibility[] };
 
 export function PerformanceScreen() {
   const [data, setData] = useState<Data>();
-  const [tab, setTab] = useState<keyof Data>('assignments');
+  const [tab, setTab] = useState<Exclude<keyof Data, 'authoring'>>('assignments');
   const [confirmReview, setConfirmReview] = useState<string>();
+  const [editing, setEditing] = useState(false);
+  const [override, setOverride] = useState<{ review: string; score: string }>();
+  const [values, setValues] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -42,11 +46,12 @@ export function PerformanceScreen() {
   }, []);
 
   const load = useCallback(async () => {
-    const [metrics, assignments, reviews, responsibilities] = await Promise.all([
+    const [metrics, assignments, reviews, responsibilities, authoring] = await Promise.all([
       listApiRecords<Metric>('kpi-metrics/'), listApiRecords<Assignment>('kpi-assignments/'),
       listApiRecords<Review>('performance-reviews/'), listApiRecords<Responsibility>('responsibilities/'),
+      apiClient.get<Authoring>('kpi-metrics/authoring/'),
     ]);
-    setData({ metrics, assignments, reviews, responsibilities });
+    setData({ metrics, assignments, reviews, responsibilities, authoring });
   }, []);
   useFocusEffect(useCallback(() => { void run(load); }, [run, load]));
 
@@ -57,17 +62,84 @@ export function PerformanceScreen() {
     { key: 'metrics', title: 'KPI metrics' },
   ] as const;
 
+  function input(key: string, label: string, multiline = false) {
+    return <TextInput accessibilityLabel={label} placeholder={label} editable={!busy} multiline={multiline}
+      value={values[key] ?? ''} onChangeText={(value) => setValues((current) => ({ ...current, [key]: value }))} style={styles.input} />;
+  }
+
+  function resetAuthoring() {
+    setEditing(false);
+    setOverride(undefined);
+    setValues({});
+  }
+
+  async function save() {
+    if (override) {
+      await apiClient.post('performance-reviews/' + encodeURIComponent(override.review) + '/override-score/', {
+        score_id: override.score, score: values.score, reason: values.reason?.trim(),
+      });
+    } else if (tab === 'metrics') {
+      await apiClient.post('kpi-metrics/author/', {
+        name: values.name?.trim(), description: values.description?.trim() ?? '',
+        metric_type: values.metric_type, weight: values.weight || '1.00', target_value: values.target_value,
+      });
+    } else if (tab === 'assignments') {
+      await apiClient.post('kpi-assignments/assign/', {
+        user: Number(values.user), metric: values.metric, review_period: values.period?.trim(),
+      });
+    } else {
+      await apiClient.post('performance-reviews/author/', {
+        user: Number(values.user), review_period_start: values.start, review_period_end: values.end,
+        comments: values.comments?.trim() ?? '',
+      });
+    }
+    resetAuthoring();
+    await load();
+  }
+
   return <Screen scroll><View style={styles.section}>
     <View style={styles.tabs}>
       {tabs.map(({ key, title }) => <Button key={key} title={title} disabled={busy || tab === key} onPress={() => {
         setTab(key);
         setConfirmReview(undefined);
+        resetAuthoring();
       }} />)}
     </View>
     <Button title="Refresh" disabled={busy} onPress={() => void run(load)} />
     {error ? <Text accessibilityRole="alert">{error}</Text> : null}
     {!data && busy ? <Text>Loading performance records…</Text> : null}
     {data && !data[tab].length ? <Text>No records to display.</Text> : null}
+    {data?.authoring.can_create && tab !== 'responsibilities' && !editing && !override
+      ? <Button title={tab === 'metrics' ? 'Create KPI' : tab === 'assignments' ? 'Assign KPI' : 'Author review'}
+        disabled={busy} onPress={() => setEditing(true)} /> : null}
+    {data && editing ? <View style={styles.card}>
+      {tab === 'metrics' ? <>
+        {input('name', 'KPI name')}
+        {input('description', 'Description', true)}
+        {input('weight', 'Weight (defaults to 1.00)')}
+        {values.metric_type === 'THRESHOLD' ? input('target_value', 'Target value') : null}
+        <View style={styles.tabs}>{data.authoring.metric_types.map(([key, label]) => <Button key={key} title={label}
+          disabled={busy || values.metric_type === key} onPress={() => setValues((current) => ({ ...current, metric_type: key }))} />)}</View>
+      </> : <>
+        <Text>Select member</Text>
+        {data.authoring.members.length === 0 ? <Text>No eligible members.</Text> : null}
+        <View style={styles.tabs}>{data.authoring.members.map((person) => <Button key={person.id} title={person.username}
+          disabled={busy || values.user === String(person.id)} onPress={() => setValues((current) => ({ ...current, user: String(person.id) }))} />)}</View>
+        {tab === 'assignments' ? <>
+          <Text>Select active KPI</Text>
+          <View style={styles.tabs}>{data.metrics.filter((metric) => metric.is_active).map((metric) => <Button key={metric.id} title={metric.name}
+            disabled={busy || values.metric === metric.id} onPress={() => setValues((current) => ({ ...current, metric: metric.id }))} />)}</View>
+          {input('period', 'Review period (YYYY-MM or YYYY-Q1)')}
+        </> : <>
+          {input('start', 'Period start (YYYY-MM-DD)')}
+          {input('end', 'Period end (YYYY-MM-DD)')}
+          {input('comments', 'Review comments', true)}
+        </>}
+      </>}
+      <Button title="Save" disabled={busy || (tab === 'metrics' ? !values.name?.trim() || !values.metric_type
+        : !values.user || (tab === 'assignments' ? !values.metric || !values.period?.trim() : !values.start || !values.end))} onPress={() => void run(save)} />
+      <Button title="Cancel" disabled={busy} onPress={resetAuthoring} />
+    </View> : null}
     {tab === 'metrics' ? data?.metrics.map((row) => <View key={row.id} style={styles.card}>
       <Text style={styles.heading}>{row.name}</Text>
       <Text>{row.is_active ? 'Active' : 'Inactive'} · Weight {row.weight}</Text>
@@ -93,7 +165,16 @@ export function PerformanceScreen() {
       {row.reviewer_details ? <Text>Reviewer · {row.reviewer_details.username}</Text> : null}
       {row.final_score != null ? <Text>Final score · {row.final_score}</Text> : null}
       {row.comments ? <Text>{row.comments}</Text> : null}
-      {row.scores.map((score) => <Text key={score.id}>{score.metric_name} · {score.effective_score}{score.override_reason ? ' · ' + score.override_reason : ''}</Text>)}
+      {row.scores.map((score) => <View key={score.id} style={styles.section}>
+        <Text>{score.metric_name} · {score.effective_score}{score.override_reason ? ' · ' + score.override_reason : ''}</Text>
+        {override?.score === score.id ? <>
+          {input('score', 'New score (0–100)')}
+          {input('reason', 'Reason for override', true)}
+          <Button title="Save score" disabled={busy || !values.score?.trim() || !values.reason?.trim()} onPress={() => void run(save)} />
+          <Button title="Cancel override" disabled={busy} onPress={resetAuthoring} />
+        </> : row.can_finalize && !override && !editing ? <Button title={'Override ' + score.metric_name}
+          disabled={busy} onPress={() => { setOverride({ review: row.id, score: score.id }); setValues({}); }} /> : null}
+      </View>)}
       {row.can_finalize ? confirmReview === row.id ? <>
         <Text>Finalizing locks the review and its scores.</Text>
         <Button title="Confirm finalization" disabled={busy} onPress={() => void run(async () => {
@@ -111,5 +192,6 @@ const styles = StyleSheet.create({
   section: { gap: theme.spacing.sm },
   tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
   card: { gap: theme.spacing.xs, padding: theme.spacing.sm, backgroundColor: theme.colors.primaryTint },
+  input: { borderWidth: 1, borderColor: theme.colors.mutedText, padding: theme.spacing.sm, color: theme.colors.text },
   heading: { ...theme.typography.heading, color: theme.colors.text },
 });
