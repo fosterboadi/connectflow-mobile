@@ -32,6 +32,7 @@ import { ProjectMeetingsScreen } from '../screens/ProjectMeetingsScreen';
 import { HomeScreen } from '../screens/HomeScreen';
 import { FeatureListScreen } from '../screens/FeatureListScreen';
 import { ProjectDetailScreen } from '../screens/ProjectDetailScreen';
+import { AdministrationScreen } from '../screens/AdministrationScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import { FavoriteChannelsProvider } from '../state/FavoriteChannels';
 import { useAuth } from '../state/AuthContext';
@@ -128,6 +129,7 @@ function AppNavigator(): React.JSX.Element {
         {() => <ProfileScreen />}
       </AppStack.Screen>
       <AppStack.Screen name="Settings" component={SettingsScreen} options={{ title: 'Settings' }} />
+      <AppStack.Screen name="Administration" component={AdministrationScreen} options={({ route }) => ({ title: route.params.section === "billing" ? "Billing" : "Platform administration" })} />
     </AppStack.Navigator>
   );
 }

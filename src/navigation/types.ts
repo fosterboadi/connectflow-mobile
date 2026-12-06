@@ -29,6 +29,7 @@ export type AppStackParamList = {
   ChannelInfo: { channelId: string; title: string };
   Notifications: { notificationId?: string } | undefined;
   Profile: undefined;
+  Administration: { section: "billing" | "platform" };
   Settings: undefined;
 };
 export type RootStackParamList = {
