@@ -70,6 +70,7 @@ export function HomeScreen({ navigation }: Props): React.JSX.Element {
                       if (feature.key === 'time-off') navigation.navigate('TimeOff');
                       else if (feature.key === 'bookings') navigation.navigate('Bookings');
                       else if (feature.key === 'documents') navigation.navigate('Documents');
+                      else if (feature.key === 'performance') navigation.navigate('Performance');
                       else navigation.navigate('FeatureList', { featureKey: feature.key });
                     }} style={({ pressed }) => [styles.featureRow, pressed && styles.pressed]}>
                       <View style={styles.featureText}>
