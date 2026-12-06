@@ -369,6 +369,12 @@ export function ConversationDetailScreen({ route, navigation }: Props): React.JS
               </View>
               {actionMessageId === item.id ? (
                 <View style={styles.messageActions}>
+                  {!item.is_deleted && item.attachments.length === 0 && ['TEXT', 'EMOJI'].includes(item.message_type) ? (
+                    <Pressable accessibilityRole="button" style={styles.messageAction} onPress={() => {
+                      setActionMessageId(null);
+                      navigation.navigate('ForwardMessage', { messageId: item.id });
+                    }}><Text style={styles.actionText}>Forward message</Text></Pressable>
+                  ) : null}
                   {!item.is_deleted ? <Pressable accessibilityRole="button" style={styles.messageAction}
                     disabled={pinning} onPress={() => void togglePin(item)}>
                     <Text style={styles.actionText}>{item.is_pinned ? 'Unpin message' : 'Pin message'}</Text>
