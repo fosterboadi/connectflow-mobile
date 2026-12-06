@@ -7,6 +7,7 @@ import { apiClient } from '../api';
 import { listApiRecords } from '../api/resources';
 import { Screen } from '../components/Screen';
 import { theme } from '../theme';
+import { localTime, toIso } from '../utils/localDateTime';
 import type { AppStackParamList } from '../navigation/types';
 
 const emptyMeeting = { title: '', description: '', start_time: '', end_time: '', meeting_link: '' };
@@ -16,19 +17,6 @@ const fields = [
   ['title', 'Title'], ['description', 'Description'], ['start_time', 'Start (YYYY-MM-DD HH:mm)'],
   ['end_time', 'End (YYYY-MM-DD HH:mm)'], ['meeting_link', 'Meeting URL'],
 ] as const;
-
-function localTime(value: string): string {
-  const date = new Date(value);
-  const pad = (number: number) => String(number).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
-function toIso(value: string): string {
-  if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(value)) throw new Error('Enter the date and time as YYYY-MM-DD HH:mm.');
-  const date = new Date(value.replace(' ', 'T'));
-  if (!Number.isFinite(date.getTime()) || localTime(date.toISOString()) !== value) throw new Error('Enter a valid local date and time.');
-  return date.toISOString();
-}
 
 export function ProjectMeetingsScreen({ route }: NativeStackScreenProps<AppStackParamList, 'ProjectMeetings'>) {
   const { projectId } = route.params;
