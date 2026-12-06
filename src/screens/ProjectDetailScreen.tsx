@@ -10,6 +10,10 @@ import type { AppStackParamList } from '../navigation/types';
 import type { Project, ProjectTask } from '../types/api';
 import { theme } from '../theme';
 
+const taskStatuses = [
+  ['TODO', 'To do'], ['IN_PROGRESS', 'In progress'], ['COMPLETED', 'Completed'], ['ON_HOLD', 'On hold'],
+] as const;
+
 type Props = NativeStackScreenProps<AppStackParamList, 'ProjectDetail'>;
 
 export function ProjectDetailScreen({ route }: Props): React.JSX.Element {
@@ -20,6 +24,9 @@ export function ProjectDetailScreen({ route }: Props): React.JSX.Element {
   const [dueDate, setDueDate] = useState('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [editingTask, setEditingTask] = useState<string | null>(null);
+  const [updatingTask, setUpdatingTask] = useState(false);
+  const [taskError, setTaskError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -61,6 +68,21 @@ export function ProjectDetailScreen({ route }: Props): React.JSX.Element {
     } finally { setSaving(false); }
   }
 
+  async function updateTaskStatus(task: ProjectTask, status: string) {
+    if (updatingTask) return;
+    setUpdatingTask(true);
+    setTaskError(null);
+    try {
+      const updated = await projectApi.updateTaskStatus(task.id, status);
+      setTasks((current) => current.map((item) => item.id === updated.id ? updated : item));
+      setEditingTask(null);
+    } catch (requestError) {
+      setTaskError(requestError instanceof Error ? requestError.message : 'Unable to update the task.');
+    } finally {
+      setUpdatingTask(false);
+    }
+  }
+
   if (loading) return <Screen><StateView title="Loading project" loading /></Screen>;
   if (error && !project) return <Screen><RetryState message={error} onRetry={() => void load()} /></Screen>;
   if (!project) return <Screen><StateView title="Project unavailable" /></Screen>;
@@ -91,7 +113,32 @@ export function ProjectDetailScreen({ route }: Props): React.JSX.Element {
           </View>
         }
         ListEmptyComponent={<Text style={styles.muted}>No tasks in this project.</Text>}
-        renderItem={({ item }) => <View style={styles.task}><View style={styles.taskHeader}><Text style={styles.itemTitle}>{item.title}</Text><Text style={styles.status}>{item.status}</Text></View><Text style={styles.description}>{item.description || 'No description.'}</Text><Text style={styles.muted}>{item.due_date ? `Due ${item.due_date}` : 'No due date'}</Text></View>}
+        renderItem={({ item }) => (
+          <View style={styles.task}>
+            <View style={styles.taskHeader}>
+              <Text style={styles.itemTitle}>{item.title}</Text>
+              <Text style={styles.status}>{taskStatuses.find(([value]) => value === item.status)?.[1] ?? item.status}</Text>
+            </View>
+            <Text style={styles.description}>{item.description || 'No description.'}</Text>
+            <Text style={styles.muted}>{item.due_date ? `Due ${item.due_date}` : 'No due date'}</Text>
+            {item.can_edit ? <Pressable accessibilityRole="button" accessibilityState={{ expanded: editingTask === item.id }}
+              disabled={updatingTask} onPress={() => {
+                setTaskError(null);
+                setEditingTask(editingTask === item.id ? null : item.id);
+              }} style={styles.statusAction}>
+              <Text style={styles.status}>{editingTask === item.id ? 'Close status options' : 'Change status'}</Text>
+            </Pressable> : null}
+            {item.can_edit && editingTask === item.id ? <>
+              {taskError ? <Text accessibilityRole="alert" style={styles.error}>{taskError}</Text> : null}
+              {taskStatuses.map(([value, label]) => <Pressable key={value} accessibilityRole="button"
+                accessibilityState={{ selected: item.status === value }}
+                disabled={item.status === value || updatingTask}
+                onPress={() => void updateTaskStatus(item, value)} style={styles.statusAction}>
+                <Text style={styles.status}>{label}{item.status === value ? ' ✓' : ''}</Text>
+              </Pressable>)}
+            </> : null}
+          </View>
+        )}
       />
     </Screen>
   );
@@ -116,5 +163,6 @@ const styles = StyleSheet.create({
   notice: { ...theme.typography.caption, color: theme.colors.primary, marginBottom: theme.spacing.sm },
   task: { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderRadius: 15, borderWidth: 1, marginBottom: theme.spacing.sm, padding: theme.spacing.md },
   taskHeader: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
+  statusAction: { paddingVertical: theme.spacing.sm },
   status: { ...theme.typography.caption, color: theme.colors.primary, fontWeight: '700' },
 });

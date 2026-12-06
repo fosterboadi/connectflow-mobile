@@ -111,6 +111,7 @@ export type ProjectTask = {
   status: string;
   due_date: string | null;
   assigned_to_details: User | null;
+  can_edit?: boolean;
   created_at: string;
 };
 
