@@ -3,7 +3,7 @@ import type { Message } from '../types/api';
 export type ConnectionState = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'disconnected' | 'error';
 
 export type ChatSocketEvent =
-  | { type: 'chat_message'; message: string; message_id: string; sender_id: string | number; sender_name: string; status: string; timestamp: string; is_pinned?: boolean; message_type?: string; attachments?: Message['attachments']; parent_details?: Message['parent_details'] }
+  | { type: 'chat_message'; message: string; message_id: string; sender_id: string | number; sender_name: string; status: string; timestamp: string; is_pinned?: boolean; message_type?: string; attachments?: Message['attachments']; voice_message_url?: string | null; voice_duration?: number | null; parent_details?: Message['parent_details'] }
   | { type: 'message_pinned' | 'message_unpinned'; message_id: string; is_pinned: boolean }
   | { type: 'reaction_update'; message_id: string; reaction_records?: Message['reactions'] | null }
   | { type: 'message_update'; message_id: string; message: string }
@@ -71,6 +71,8 @@ export function socketEventToMessage(event: Extract<ChatSocketEvent, { type: 'ch
     is_deleted: false,
     is_pinned: event.is_pinned ?? false,
     attachments: event.attachments ?? [],
+    voice_message_url: event.voice_message_url,
+    voice_duration: event.voice_duration,
     reactions: [],
   };
 }

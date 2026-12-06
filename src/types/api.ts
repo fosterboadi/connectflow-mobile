@@ -57,7 +57,9 @@ export type Message = {
   is_deleted: boolean;
   is_starred?: boolean;
   is_pinned?: boolean;
-  attachments: { id: string; url: string; is_image: boolean; is_video: boolean }[];
+  voice_message_url?: string | null;
+  voice_duration?: number | null;
+  attachments: { id: string; name?: string; url: string; is_image: boolean; is_video: boolean }[];
   reactions: { id: string; emoji: string; username: string; user?: number | string }[];
 };
 

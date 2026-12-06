@@ -15,7 +15,8 @@
       "**/*"
     ],
     "plugins": [
-      "expo-asset"
+      "expo-asset",
+      ["expo-av", { "microphonePermission": "Allow ConnectFlow to record voice messages." }]
     ],
     "extra": {
       "eas": {

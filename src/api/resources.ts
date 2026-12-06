@@ -69,6 +69,10 @@ export const chatApi = {
     return apiClient.put(`messages/${encodeURIComponent(messageId)}/reaction/`, { emoji, active });
   },
 
+  sendMedia(body: FormData): Promise<Message> {
+    return apiClient.post('messages/media/', body, { timeoutMs: 120000 });
+  },
+
   editMessage(messageId: string, content: string): Promise<Message> {
     return apiClient.patch(`messages/${encodeURIComponent(messageId)}/`, { content });
   },
