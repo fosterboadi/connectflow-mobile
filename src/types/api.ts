@@ -56,8 +56,9 @@ export type Message = {
   created_at: string;
   is_deleted: boolean;
   is_starred?: boolean;
+  is_pinned?: boolean;
   attachments: { id: string; url: string; is_image: boolean; is_video: boolean }[];
-  reactions: { id: string; emoji: string; username: string }[];
+  reactions: { id: string; emoji: string; username: string; user?: number | string }[];
 };
 
 export type Notification = {

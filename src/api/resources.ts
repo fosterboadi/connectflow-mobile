@@ -57,6 +57,18 @@ export const chatApi = {
     return apiClient.post<void>(`channels/${encodeURIComponent(channelId)}/mark_read/`, { message_id: messageId });
   },
 
+  messageDetails(messageId: string): Promise<Message> {
+    return apiClient.get(`messages/${encodeURIComponent(messageId)}/`);
+  },
+
+  setPinned(messageId: string, pinned: boolean): Promise<{ is_pinned: boolean }> {
+    return apiClient.put(`messages/${encodeURIComponent(messageId)}/pin/`, { is_pinned: pinned });
+  },
+
+  setReaction(messageId: string, emoji: string, active: boolean): Promise<{ reactions: Message['reactions'] }> {
+    return apiClient.put(`messages/${encodeURIComponent(messageId)}/reaction/`, { emoji, active });
+  },
+
   editMessage(messageId: string, content: string): Promise<Message> {
     return apiClient.patch(`messages/${encodeURIComponent(messageId)}/`, { content });
   },

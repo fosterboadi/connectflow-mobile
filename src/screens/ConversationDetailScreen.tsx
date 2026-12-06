@@ -46,6 +46,9 @@ export function ConversationDetailScreen({ route, navigation }: Props): React.JS
   const [messageEdit, setMessageEdit] = useState<{ id: string; text: string } | null>(null);
   const [deleteConfirmation, setDeleteConfirmation] = useState<string | null>(null);
   const [messageActionPending, setMessageActionPending] = useState(false);
+  const [pinning, setPinning] = useState(false);
+  const [pinnedOnly, setPinnedOnly] = useState(false);
+  const [reacting, setReacting] = useState(false);
   const [savingId, setSavingId] = useState<string | null>(null);
   const listRef = useRef<FlatList<Message> | null>(null);
   const scrollOnRender = useRef(true);
@@ -59,9 +62,10 @@ export function ConversationDetailScreen({ route, navigation }: Props): React.JS
     const normalizedQuery = searchQuery.trim().toLowerCase();
     return messages.filter((message) => (
       (!savedOnly || message.is_starred)
+      && (!pinnedOnly || message.is_pinned)
       && (!normalizedQuery || (!message.is_deleted && `${message.content} ${message.sender_details.full_name} ${message.sender_details.username}`.toLowerCase().includes(normalizedQuery)))
     ));
-  }, [messages, savedOnly, searchQuery]);
+  }, [messages, pinnedOnly, savedOnly, searchQuery]);
 
   const load = useCallback(() => {
     if (pendingLoad.current) return pendingLoad.current;
@@ -137,6 +141,22 @@ export function ConversationDetailScreen({ route, navigation }: Props): React.JS
               if (focused.current) setError('The new message arrived, but its read status could not be updated.');
             });
           }
+        } else if (event.type === 'message_pinned' || event.type === 'message_unpinned') {
+          timelineRevision.current += 1;
+          setMessages((current) => current.map((message) => message.id === event.message_id
+            ? { ...message, is_pinned: event.is_pinned } : message));
+        } else if (event.type === 'reaction_update') {
+          if (event.reaction_records) {
+            timelineRevision.current += 1;
+            const reactions = event.reaction_records;
+            setMessages((current) => current.map((message) => message.id === event.message_id ? { ...message, reactions } : message));
+          } else {
+            void chatApi.messageDetails(event.message_id).then((updated) => {
+              timelineRevision.current += 1;
+              setMessages((current) => current.map((message) => message.id === updated.id
+                ? { ...message, reactions: updated.reactions } : message));
+            }).catch(() => { /* A later timeline refresh will reconcile reactions. */ });
+          }
         } else if (event.type === 'message_update') {
           timelineRevision.current += 1;
           setMessages((current) => current.map((message) => message.id === event.message_id ? { ...message, content: event.message } : message));
@@ -200,6 +220,41 @@ export function ConversationDetailScreen({ route, navigation }: Props): React.JS
     }
   }
 
+  function hasReaction(item: Message, emoji: string) {
+    return item.reactions.some((reaction) => reaction.emoji === emoji && String(reaction.user) === String(user?.id));
+  }
+
+  async function togglePin(item: Message) {
+    if (pinning) return;
+    setPinning(true);
+    setSendError(null);
+    try {
+      const result = await chatApi.setPinned(item.id, !item.is_pinned);
+      timelineRevision.current += 1;
+      setMessages((current) => current.map((message) => message.id === item.id
+        ? { ...message, is_pinned: result.is_pinned } : message));
+    } catch (requestError) {
+      setSendError(requestError instanceof Error ? requestError.message : 'Unable to update the pin.');
+    } finally {
+      setPinning(false);
+    }
+  }
+
+  async function react(item: Message, emoji: string) {
+    if (reacting) return;
+    setReacting(true);
+    setSendError(null);
+    try {
+      const { reactions } = await chatApi.setReaction(item.id, emoji, !hasReaction(item, emoji));
+      timelineRevision.current += 1;
+      setMessages((current) => current.map((message) => message.id === item.id ? { ...message, reactions } : message));
+    } catch (requestError) {
+      setSendError(requestError instanceof Error ? requestError.message : 'Unable to update the reaction.');
+    } finally {
+      setReacting(false);
+    }
+  }
+
   async function editMessage() {
     if (!messageEdit?.text.trim() || messageActionPending) return;
     setMessageActionPending(true);
@@ -253,9 +308,13 @@ export function ConversationDetailScreen({ route, navigation }: Props): React.JS
         <View style={styles.channelHeader}>
           <View style={styles.channelBadge}><Feather name="hash" size={20} color={theme.colors.primary} /></View>
           <Pressable accessibilityRole="button" onPress={() => navigation.navigate('ChannelInfo', { channelId, title: route.params.title })} accessibilityLabel={`Open channel info for ${route.params.title}`} style={styles.channelCopy}><Text style={styles.channelTitle}>{route.params.title}</Text><Text style={styles.channelSubtitle}>Channel info</Text></Pressable>
-          <Pressable style={[styles.iconButton, savedOnly && styles.iconSelected]} accessibilityRole="button" accessibilityState={{ selected: savedOnly }} accessibilityLabel={savedOnly ? 'Show all messages' : 'Show saved messages'} onPress={() => setSavedOnly((current) => !current)}><Feather name="bookmark" color={savedOnly ? theme.colors.brassInk : theme.colors.primary} size={20} /></Pressable>
+          <Pressable style={[styles.iconButton, savedOnly && styles.iconSelected]} accessibilityRole="button" accessibilityState={{ selected: savedOnly }} accessibilityLabel={savedOnly ? 'Show all messages' : 'Show saved messages'} onPress={() => { setPinnedOnly(false); setSavedOnly((current) => !current); }}><Feather name="bookmark" color={savedOnly ? theme.colors.brassInk : theme.colors.primary} size={20} /></Pressable>
           <Pressable style={styles.iconButton} accessibilityRole="button" accessibilityState={{ expanded: searchOpen }} accessibilityLabel={searchOpen ? "Close message search" : "Search messages"} onPress={() => { setSearchOpen((current) => !current); if (searchOpen) setSearchQuery(''); }}><Feather name={searchOpen ? "x" : "search"} color={theme.colors.primary} size={21} /></Pressable>
         </View>
+        <Pressable accessibilityRole="button" accessibilityState={{ selected: pinnedOnly }} style={styles.messageAction}
+          onPress={() => { setSavedOnly(false); setPinnedOnly((selected) => !selected); }}>
+          <Text style={styles.actionText}>{pinnedOnly ? 'Show all messages' : 'Show pinned messages'}</Text>
+        </Pressable>
         <View style={styles.statusBar}>
           <View style={[styles.statusDot, connection === 'connected' && styles.connectedDot]} />
           <Text style={styles.statusText}>{connection === 'connected' ? 'Live conversation' : connection === 'reconnecting' || connection === 'connecting' ? 'Connecting…' : 'Refresh to check for new messages'}</Text>
@@ -282,7 +341,7 @@ export function ConversationDetailScreen({ route, navigation }: Props): React.JS
           keyExtractor={(item) => item.id}
           contentContainerStyle={messages.length === 0 ? styles.empty : styles.messages}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
-          ListEmptyComponent={<StateView title={searchQuery ? 'No matching messages' : savedOnly ? 'No saved messages' : 'No messages yet'} message={searchQuery ? 'Try another word or teammate name.' : savedOnly ? 'Use a message’s action menu to save it.' : 'Start the conversation.'} />}
+          ListEmptyComponent={<StateView title={searchQuery ? 'No matching messages' : savedOnly ? 'No saved messages' : pinnedOnly ? 'No pinned messages' : 'No messages yet'} message={searchQuery ? 'Try another word or teammate name.' : savedOnly ? 'Use a message’s action menu to save it.' : 'Start the conversation.'} />}
           renderItem={({ item, index }) => {
             const own = String(item.sender) === String(user?.id);
             return (
@@ -304,11 +363,25 @@ export function ConversationDetailScreen({ route, navigation }: Props): React.JS
                 {item.parent_details ? <Text numberOfLines={1} style={styles.replyPreview}>Replying to {item.parent_details.sender_name}: {item.parent_details.content}</Text> : null}
                 <Text style={[styles.content, own && styles.ownContent]}>{item.is_deleted ? 'This message was deleted.' : item.content}</Text>
                 {item.reactions.length > 0 ? <View style={styles.reactions}>{item.reactions.map((reaction) => <View key={reaction.id} style={styles.reaction}><Text style={styles.reactionText}>{reaction.emoji} {reaction.username}</Text></View>)}</View> : null}
+                {item.is_pinned ? <Text style={styles.savedLabel}>Pinned</Text> : null}
                 {item.is_starred ? <Text style={styles.savedLabel}>Saved for follow-up</Text> : null}
                 {own ? <Text style={styles.messageStatus}>{item.status === 'SENT' ? '✓' : '…'}</Text> : null}
               </View>
               {actionMessageId === item.id ? (
                 <View style={styles.messageActions}>
+                  {!item.is_deleted ? <Pressable accessibilityRole="button" style={styles.messageAction}
+                    disabled={pinning} onPress={() => void togglePin(item)}>
+                    <Text style={styles.actionText}>{item.is_pinned ? 'Unpin message' : 'Pin message'}</Text>
+                  </Pressable> : null}
+                  {!item.is_deleted ? <View style={styles.reactions}>
+                    {(['👍', '❤️', '😂', '🎉', '👀', '🙏'] as const).map((emoji) => (
+                      <Pressable key={emoji} accessibilityRole="button" accessibilityLabel={`React ${emoji}`}
+                        accessibilityState={{ selected: hasReaction(item, emoji) }} disabled={reacting}
+                        onPress={() => void react(item, emoji)} style={styles.messageAction}>
+                        <Text style={styles.actionText}>{emoji}{hasReaction(item, emoji) ? ' ✓' : ''}</Text>
+                      </Pressable>
+                    ))}
+                  </View> : null}
                   <Pressable accessibilityRole="button" style={styles.messageAction} disabled={item.is_deleted} onPress={() => { setReplyTo(item); setActionMessageId(null); }}><Text style={styles.actionText}>Reply</Text></Pressable>
                   <Pressable accessibilityRole="button" style={styles.messageAction} disabled={Boolean(savingId) || item.is_deleted} onPress={() => void toggleSaved(item)}>
                     <Text style={styles.actionText}>{savingId === item.id ? 'Saving…' : item.is_starred ? 'Remove save' : 'Save message'}</Text>
