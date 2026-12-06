@@ -1,14 +1,17 @@
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { apiClient } from '../api';
+import { env } from '../config';
 import { listApiRecords } from '../api/resources';
 import { RetryState } from '../components/RetryState';
 import { Screen } from '../components/Screen';
 import { StateView } from '../components/StateView';
 import type { AppStackParamList } from '../navigation/types';
 import { theme } from '../theme';
+import { exportCsv } from '../utils/csvExport';
 
 type Answer = string | string[];
 type Answers = Record<string, Answer>;
@@ -24,7 +27,7 @@ type Field = {
   show_if_field: string | null;
   show_if_value: string;
 };
-type WorkspaceForm = { title: string; description: string; fields: Field[]; is_accepting_responses: boolean; can_review: boolean };
+type WorkspaceForm = { title: string; description: string; fields: Field[]; is_accepting_responses: boolean; can_review: boolean; share_link: string; is_public: boolean; require_login: boolean };
 type Submission = { id: string; respondent_name: string; submitted_at: string; answers: Answers };
 
 function fieldVisible(field: Field, fields: Field[], answers: Answers, visited = new Set([field.id])): boolean {
@@ -35,18 +38,19 @@ function fieldVisible(field: Field, fields: Field[], answers: Answers, visited =
   return Array.isArray(selected) ? selected.includes(field.show_if_value) : selected === field.show_if_value;
 }
 
-export function WorkspaceFormScreen({ route }: NativeStackScreenProps<AppStackParamList, 'WorkspaceForm'>) {
+export function WorkspaceFormScreen({ route, navigation }: NativeStackScreenProps<AppStackParamList, 'WorkspaceForm'>) {
   const endpoint = `forms/${encodeURIComponent(route.params.formId)}/`;
   const [form, setForm] = useState<WorkspaceForm | null>(null);
   const [answers, setAnswers] = useState<Answers>({});
   const [responses, setResponses] = useState<Submission[] | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     let active = true;
     setForm(null);
     setError(null);
@@ -59,7 +63,7 @@ export function WorkspaceFormScreen({ route }: NativeStackScreenProps<AppStackPa
       if (active) setError(requestError instanceof Error ? requestError.message : 'Unable to load this form.');
     });
     return () => { active = false; };
-  }, [attempt, endpoint]);
+  }, [attempt, endpoint]));
 
   async function submit() {
     if (submitting || submitted) return;
@@ -88,14 +92,57 @@ export function WorkspaceFormScreen({ route }: NativeStackScreenProps<AppStackPa
     }
   }
 
+  async function download() {
+    if (!form || !responses || exporting) return;
+    setExporting(true);
+    setError(null);
+    try {
+      const questions = form.fields.filter((field) => field.field_type !== 'SECTION');
+      const titles = ['Respondent', 'Submitted at', ...questions.map((field) => field.label)];
+      const fields = responses.map((response) => [response.respondent_name, response.submitted_at, ...questions.map((field) => {
+        const answer = response.answers[field.id];
+        return Array.isArray(answer) ? answer.join('; ') : answer ?? '';
+      })]);
+      await exportCsv(`form-${route.params.formId.replace(/[^a-f0-9-]/gi, '')}-responses.csv`, [titles, ...fields]);
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Unable to export responses.');
+    } finally {
+      setExporting(false);
+    }
+  }
+
   if (!form) return <Screen>{error ? <RetryState message={error} onRetry={() => setAttempt((value) => value + 1)} /> : <StateView title="Loading form" loading />}</Screen>;
   const requiredFile = form.fields.some((field) => field.field_type === 'FILE' && field.is_required && fieldVisible(field, form.fields, answers));
   return <Screen scroll>
     <Text accessibilityRole="header" style={styles.heading}>{form.title}</Text>
     {form.description ? <Text>{form.description}</Text> : null}
+    {form.is_public && !form.require_login && form.share_link ? (
+      <Action label="Open public form" onPress={() => {
+        try {
+          const url = new URL(`/f/${encodeURIComponent(form.share_link)}/`, env.apiUrl);
+          if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Unsupported form link.');
+          void Linking.openURL(url.href).catch(() => setError('Unable to open the public form.'));
+        } catch {
+          setError('Unable to open the public form.');
+        }
+      }} />
+    ) : null}
     {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+    {form.can_review && !responses ? <Action label="Edit form" onPress={() => navigation.navigate('EditWorkspaceForm', { formId: route.params.formId })} /> : null}
     {form.can_review ? <Action label={responses ? 'Return to form' : 'View responses'} disabled={reviewing}
       onPress={() => { if (responses) setResponses(null); else void review(); }} /> : null}
+    {responses ? <View style={styles.card}>
+      <Text accessibilityRole="header" style={styles.heading}>Response summary</Text>
+      <Text>{responses.length} responses</Text>
+      {form.fields.filter((field) => field.field_type !== 'SECTION').map((field) => {
+        const answered = responses.filter((response) => {
+          const answer = response.answers[field.id];
+          return Array.isArray(answer) ? answer.length > 0 : !!answer;
+        }).length;
+        return <Text key={field.id}>{field.label}: {answered} answered</Text>;
+      })}
+      <Action label={exporting ? 'Exporting…' : 'Export CSV'} disabled={exporting || !responses.length} onPress={() => void download()} />
+    </View> : null}
     {responses ? responses.length ? responses.map((response) => <View key={response.id} style={styles.card}>
       <Text style={styles.heading}>{response.respondent_name || 'Anonymous'}</Text>
       <Text>{new Date(response.submitted_at).toLocaleString()}</Text>

@@ -21,6 +21,7 @@ import { MemberDirectoryScreen } from '../screens/MemberDirectoryScreen';
 import { WorkspaceSearchScreen, MemberProfileScreen } from '../screens/WorkspaceSearchScreen';
 import { BookingsScreen } from '../screens/BookingsScreen';
 import { TimeOffScreen } from '../screens/TimeOffScreen';
+import { EditWorkspaceFormScreen } from '../screens/EditWorkspaceFormScreen';
 import { WorkspaceFormScreen } from '../screens/WorkspaceFormScreen';
 import { ProjectFilesScreen } from '../screens/ProjectFilesScreen';
 import { ProjectMembershipScreen } from '../screens/ProjectMembershipScreen';
@@ -104,6 +105,7 @@ function AppNavigator(): React.JSX.Element {
       <AppStack.Screen name="MemberProfile" component={MemberProfileScreen} options={{ title: 'Member profile' }} />
       <AppStack.Screen name="Bookings" component={BookingsScreen} options={{ title: 'Resource bookings' }} />
       <AppStack.Screen name="TimeOff" component={TimeOffScreen} options={{ title: 'Time off' }} />
+      <AppStack.Screen name="EditWorkspaceForm" component={EditWorkspaceFormScreen} options={{ title: 'Form editor' }} />
       <AppStack.Screen name="WorkspaceForm" component={WorkspaceFormScreen} options={{ title: 'Workspace form' }} />
       <AppStack.Screen name="ProjectFiles" component={ProjectFilesScreen} options={{ title: 'Project files' }} />
       <AppStack.Screen name="ProjectMembership" component={ProjectMembershipScreen} options={{ title: 'Project members' }} />
