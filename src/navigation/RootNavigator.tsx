@@ -20,6 +20,7 @@ import { MemberDirectoryScreen } from '../screens/MemberDirectoryScreen';
 import { WorkspaceSearchScreen, MemberProfileScreen } from '../screens/WorkspaceSearchScreen';
 import { BookingsScreen } from '../screens/BookingsScreen';
 import { TimeOffScreen } from '../screens/TimeOffScreen';
+import { ProjectMembershipScreen } from '../screens/ProjectMembershipScreen';
 import { ProjectMeetingsScreen } from '../screens/ProjectMeetingsScreen';
 import { HomeScreen } from '../screens/HomeScreen';
 import { FeatureListScreen } from '../screens/FeatureListScreen';
@@ -99,6 +100,7 @@ function AppNavigator(): React.JSX.Element {
       <AppStack.Screen name="MemberProfile" component={MemberProfileScreen} options={{ title: 'Member profile' }} />
       <AppStack.Screen name="Bookings" component={BookingsScreen} options={{ title: 'Resource bookings' }} />
       <AppStack.Screen name="TimeOff" component={TimeOffScreen} options={{ title: 'Time off' }} />
+      <AppStack.Screen name="ProjectMembership" component={ProjectMembershipScreen} options={{ title: 'Project members' }} />
       <AppStack.Screen name="ProjectMeetings" component={ProjectMeetingsScreen} options={{ title: 'Project meetings' }} />
       <AppStack.Screen name="JoinProject" component={JoinProjectScreen} options={{ title: 'Join a project' }} />
       <AppStack.Screen name="FeatureList" component={FeatureListScreen} options={({ route }) => ({ title: featureCatalog.find(item => item.key === route.params.featureKey)?.title ?? 'Workspace' })} />

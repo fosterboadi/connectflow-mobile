@@ -143,6 +143,9 @@ export function ProjectDetailScreen({ route, navigation }: Props): React.JSX.Ele
             <Pressable accessibilityRole="button" style={styles.statusAction} onPress={() => navigation.navigate('ProjectMeetings', { projectId: project.id })}>
               <Text style={styles.status}>Project meetings</Text>
             </Pressable>
+            <Pressable accessibilityRole="button" style={styles.statusAction} onPress={() => navigation.navigate('ProjectMembership', { projectId: project.id })}>
+              <Text style={styles.status}>Project members</Text>
+            </Pressable>
             <Text style={styles.sectionTitle}>Milestones</Text>
             {project.milestones.length === 0 ? <Text style={styles.muted}>No milestones yet.</Text> : project.milestones.map((milestone) => (
               <View key={milestone.id} style={styles.milestone}>
