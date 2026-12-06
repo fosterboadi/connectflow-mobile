@@ -29,6 +29,7 @@ export function FeatureListScreen({ route, navigation }: Props): React.JSX.Eleme
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [acknowledging, setAcknowledging] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async (refresh = false) => {
@@ -45,6 +46,20 @@ export function FeatureListScreen({ route, navigation }: Props): React.JSX.Eleme
   }, [feature, itemId]);
 
   useEffect(() => { void load(); }, [load]);
+
+  async function acknowledgeAnnouncement(id: string) {
+    if (acknowledging) return;
+    setAcknowledging(true);
+    setError(null);
+    try {
+      const announcement = await apiClient.post<Row>(`announcements/${encodeURIComponent(id)}/acknowledge/`);
+      setRows([announcement]);
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Unable to acknowledge this announcement.');
+    } finally {
+      setAcknowledging(false);
+    }
+  }
 
   async function openResource(url: string) {
     try {
@@ -74,10 +89,15 @@ export function FeatureListScreen({ route, navigation }: Props): React.JSX.Eleme
           const formUrl = feature.key === 'forms' && item.is_public === true && item.require_login === false
             && item.is_active === true && item.accepts_responses === true && typeof item.share_link === 'string'
             ? '/f/' + encodeURIComponent(item.share_link) + '/' : undefined;
+          const requiresAcknowledgement = itemId && feature.key === 'announcements' && item.require_acknowledgement === true;
           const content = (
             <View style={styles.row}>
               {fields.map((field) => <View key={field} style={styles.field}><Text style={styles.label}>{field.replaceAll('_', ' ').replaceAll('.', ' · ')}</Text><Text style={styles.value}>{valueAt(item, field)}</Text></View>)}
               {itemId && fileUrl ? <Pressable accessibilityRole="button" onPress={() => void openResource(fileUrl)}><Text style={styles.link}>Open document</Text></Pressable> : null}
+              {requiresAcknowledgement ? item.acknowledged_at ? <Text style={styles.value}>Acknowledged</Text>
+                : <Pressable accessibilityRole="button" disabled={acknowledging} onPress={() => void acknowledgeAnnouncement(itemId)}>
+                  <Text style={styles.link}>{acknowledging ? 'Acknowledging…' : 'Acknowledge announcement'}</Text>
+                </Pressable> : null}
               {itemId && formUrl ? <Pressable accessibilityRole="button" onPress={() => void openResource(formUrl)}><Text style={styles.link}>Open form</Text></Pressable> : null}
               {itemId && feature.key === 'support' && Array.isArray(item.messages) ? item.messages.filter((message) => message?.is_internal_note === false).map((message) => <Text key={message.id} style={styles.value}>{message.content}</Text>) : null}
               {!itemId ? <Text style={styles.link}>View details</Text> : null}
