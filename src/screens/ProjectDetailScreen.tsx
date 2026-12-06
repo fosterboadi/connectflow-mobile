@@ -149,6 +149,12 @@ export function ProjectDetailScreen({ route, navigation }: Props): React.JSX.Ele
             <Pressable accessibilityRole="button" style={styles.statusAction} onPress={() => navigation.navigate('ProjectFiles', { projectId: project.id })}>
               <Text style={styles.status}>Project files</Text>
             </Pressable>
+            <Pressable accessibilityRole="button" style={styles.statusAction} onPress={() => navigation.navigate("ProjectAnalytics", { projectId: project.id })}>
+              <Text style={styles.status}>Project analytics</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" style={styles.statusAction} onPress={() => navigation.navigate("ProjectGovernance", { projectId: project.id })}>
+              <Text style={styles.status}>Risk and compliance</Text>
+            </Pressable>
             <Text style={styles.sectionTitle}>Milestones</Text>
             {project.milestones.length === 0 ? <Text style={styles.muted}>No milestones yet.</Text> : project.milestones.map((milestone) => (
               <View key={milestone.id} style={styles.milestone}>

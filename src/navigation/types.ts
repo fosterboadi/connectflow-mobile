@@ -13,6 +13,8 @@ export type AppStackParamList = {
   WorkspaceForm: { formId: string };
   Documents: { folderId: string; title: string } | undefined;
   DocumentDetails: { id: string; title: string };
+  ProjectGovernance: { projectId: string };
+  ProjectAnalytics: { projectId: string };
   ProjectFiles: { projectId: string };
   ProjectMembership: { projectId: string };
   ProjectMeetings: { projectId: string };
