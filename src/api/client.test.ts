@@ -9,6 +9,11 @@ describe('API boundary helpers', () => {
     expect(parseApiResponse('')).toBeNull();
   });
 
+  it('shows validation errors beside the user-facing field names', () => {
+    expect(getApiErrorMessage(400, { due_date: ['Use YYYY-MM-DD.'], non_field_errors: ['Check the task.'] }))
+      .toBe('due date: Use YYYY-MM-DD.\nCheck the task.');
+  });
+
   it('maps backend error statuses to user-safe messages', () => {
     expect(getApiErrorMessage(401, { error: 'Invalid token' })).toBe('Invalid token');
     expect(getApiErrorMessage(403, null)).toContain('permission');
