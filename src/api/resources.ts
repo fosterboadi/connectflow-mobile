@@ -1,8 +1,26 @@
 import { apiClient } from './client';
 import type { Channel, Message, Notification, Project, ProjectTask, User } from '../types/api';
+import { env } from '../config';
 import { collectionResults } from './response';
 
-type Collection<T> = T[] | { results: T[] };
+type Collection<T> = T[] | { results: T[]; next?: string | null };
+
+export async function listApiRecords<T>(endpoint: string): Promise<T[]> {
+  const records: T[] = [];
+  const base = new URL(env.apiPrefix + '/', 'https://api.invalid');
+  const resource = new URL(endpoint, base);
+  const visited = new Set<string>();
+  let page = resource;
+  while (!visited.has(page.search)) {
+    visited.add(page.search);
+    const result: Collection<T> = await apiClient.get(endpoint.split('?')[0] + page.search);
+    records.push(...collectionResults(result));
+    if (Array.isArray(result) || !result.next) return records;
+    page = new URL(result.next, page);
+    if (page.pathname !== resource.pathname) throw new Error('The server returned an invalid page link.');
+  }
+  throw new Error('The server repeated a page link.');
+}
 
 export const chatApi = {
   getSocketTicket(channelId: string): Promise<{ protocol: string }> {
@@ -10,7 +28,7 @@ export const chatApi = {
   },
 
   async listChannels(): Promise<Channel[]> {
-    return collectionResults(await apiClient.get<Collection<Channel>>('channels/'));
+    return listApiRecords('channels/');
   },
 
   getChannel(channelId: string): Promise<Channel> {
@@ -36,7 +54,11 @@ export const chatApi = {
 
 export const notificationApi = {
   list(): Promise<Notification[]> {
-    return apiClient.get<Collection<Notification>>('notifications/').then(collectionResults);
+    return listApiRecords('notifications/');
+  },
+
+  markRead(id: string): Promise<Notification> {
+    return apiClient.patch(`notifications/${encodeURIComponent(id)}/`, { is_read: true });
   },
 
   markAllRead(): Promise<unknown> {
@@ -56,7 +78,7 @@ export const projectApi = {
   },
 
   listTasks(projectId: string): Promise<ProjectTask[]> {
-    return apiClient.get<Collection<ProjectTask>>(`project-tasks/?project=${encodeURIComponent(projectId)}`).then(collectionResults);
+    return listApiRecords(`project-tasks/?project=${encodeURIComponent(projectId)}`);
   },
 
   createTask(input: Pick<ProjectTask, 'project' | 'title' | 'description' | 'status' | 'due_date'>): Promise<ProjectTask> {
