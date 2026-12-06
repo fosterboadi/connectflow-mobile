@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, Linking, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useMemo, useState } from 'react';
+import { FlatList, Linking, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { listApiRecords } from '../api/resources';
@@ -29,6 +30,8 @@ export function FeatureListScreen({ route, navigation }: Props): React.JSX.Eleme
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [reply, setReply] = useState('');
+  const [replying, setReplying] = useState(false);
   const [acknowledging, setAcknowledging] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -45,7 +48,7 @@ export function FeatureListScreen({ route, navigation }: Props): React.JSX.Eleme
     } finally { setLoading(false); setRefreshing(false); }
   }, [feature, itemId]);
 
-  useEffect(() => { void load(); }, [load]);
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
 
   async function acknowledgeAnnouncement(id: string) {
     if (acknowledging) return;
@@ -58,6 +61,25 @@ export function FeatureListScreen({ route, navigation }: Props): React.JSX.Eleme
       setError(requestError instanceof Error ? requestError.message : 'Unable to acknowledge this announcement.');
     } finally {
       setAcknowledging(false);
+    }
+  }
+
+  async function sendSupportReply(id: string) {
+    if (replying || !reply.trim()) return;
+    setReplying(true);
+    setError(null);
+    try {
+      const message = await apiClient.post<Row>(`tickets/${encodeURIComponent(id)}/add_message/`, { content: reply.trim() });
+      setRows((current) => current.map((ticket) => ({
+        ...ticket,
+        status: message.ticket_status ?? ticket.status,
+        messages: [...(Array.isArray(ticket.messages) ? ticket.messages : []), message],
+      })));
+      setReply('');
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Unable to send the reply.');
+    } finally {
+      setReplying(false);
     }
   }
 
@@ -77,11 +99,21 @@ export function FeatureListScreen({ route, navigation }: Props): React.JSX.Eleme
     <Screen>
       {!itemId ? <Text style={styles.description}>{feature.description}</Text> : null}
       {error ? <Text accessibilityRole="alert" style={styles.description}>{error}</Text> : null}
+      {!itemId && feature.key === 'support' ? <Pressable accessibilityRole="button" onPress={() => navigation.navigate('CreateTicket')} style={styles.row}>
+        <Text style={styles.link}>Create support ticket</Text>
+      </Pressable> : null}
       <FlatList
         data={rows}
         keyExtractor={(item, index) => String(item.id ?? index)}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} />}
         ListEmptyComponent={<StateView title={`No ${feature.title.toLowerCase()} found`} message="Records will appear here when they are available to your account." />}
+        ListFooterComponent={itemId && feature.key === 'support' && rows.length ? <View style={styles.row}>
+          <Text style={styles.label}>Reply to support</Text>
+          <TextInput accessibilityLabel="Support reply" editable={!replying} multiline maxLength={10000} value={reply} onChangeText={setReply} style={styles.value} />
+          <Pressable accessibilityRole="button" disabled={replying || !reply.trim()} onPress={() => void sendSupportReply(itemId)}>
+            <Text style={styles.link}>{replying ? 'Sending…' : 'Send reply'}</Text>
+          </Pressable>
+        </View> : null}
         renderItem={({ item }) => {
           const fields = itemId ? [...feature.fields, ...(feature.detailFields ?? [])] : feature.fields;
           const version = item.latest_version as { file_url?: string } | null | undefined;
