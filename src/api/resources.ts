@@ -99,6 +99,10 @@ export const projectApi = {
     return listApiRecords(`project-tasks/?project=${encodeURIComponent(projectId)}`);
   },
 
+  updateTaskStatus(id: string, status: string): Promise<ProjectTask> {
+    return apiClient.patch(`project-tasks/${encodeURIComponent(id)}/`, { status });
+  },
+
   createTask(input: Pick<ProjectTask, 'project' | 'title' | 'description' | 'status' | 'due_date'>): Promise<ProjectTask> {
     return apiClient.post<ProjectTask>('project-tasks/', input);
   },
