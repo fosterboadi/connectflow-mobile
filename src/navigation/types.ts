@@ -11,6 +11,7 @@ export type AppStackParamList = {
   MemberProfile: { memberId: string };
   EditWorkspaceForm: { formId?: string };
   WorkspaceForm: { formId: string };
+  Performance: undefined;
   Documents: { folderId: string; title: string } | undefined;
   DocumentDetails: { id: string; title: string };
   ProjectGovernance: { projectId: string };
