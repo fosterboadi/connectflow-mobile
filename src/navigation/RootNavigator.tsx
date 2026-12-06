@@ -24,6 +24,7 @@ import { TimeOffScreen } from '../screens/TimeOffScreen';
 import { EditWorkspaceFormScreen } from '../screens/EditWorkspaceFormScreen';
 import { WorkspaceFormScreen } from '../screens/WorkspaceFormScreen';
 import { DocumentsScreen, DocumentDetailsScreen } from '../screens/DocumentsScreen';
+import { ProjectAnalyticsScreen, ProjectGovernanceScreen } from '../screens/ProjectGovernanceScreen';
 import { ProjectFilesScreen } from '../screens/ProjectFilesScreen';
 import { ProjectMembershipScreen } from '../screens/ProjectMembershipScreen';
 import { ProjectMeetingsScreen } from '../screens/ProjectMeetingsScreen';
@@ -110,6 +111,8 @@ function AppNavigator(): React.JSX.Element {
       <AppStack.Screen name="WorkspaceForm" component={WorkspaceFormScreen} options={{ title: 'Workspace form' }} />
       <AppStack.Screen name="Documents" component={DocumentsScreen} options={({ route }) => ({ title: route.params?.title ?? "Documents" })} />
       <AppStack.Screen name="DocumentDetails" component={DocumentDetailsScreen} options={({ route }) => ({ title: route.params.title })} />
+      <AppStack.Screen name="ProjectGovernance" component={ProjectGovernanceScreen} options={{ title: "Risk and compliance" }} />
+      <AppStack.Screen name="ProjectAnalytics" component={ProjectAnalyticsScreen} options={{ title: "Project analytics" }} />
       <AppStack.Screen name="ProjectFiles" component={ProjectFilesScreen} options={{ title: 'Project files' }} />
       <AppStack.Screen name="ProjectMembership" component={ProjectMembershipScreen} options={{ title: 'Project members' }} />
       <AppStack.Screen name="ProjectMeetings" component={ProjectMeetingsScreen} options={{ title: 'Project meetings' }} />
