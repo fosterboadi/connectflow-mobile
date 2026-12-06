@@ -39,6 +39,7 @@ const activeDestinations: Record<keyof AppStackParamList, Destination> = {
   MemberDirectory: 'Home',
   MemberProfile: 'Home',
   StartDirect: 'Conversations',
+  ForwardMessage: 'Conversations',
   CreateTicket: 'Home',
   FeatureList: 'Home',
   ProjectDetail: 'Home',

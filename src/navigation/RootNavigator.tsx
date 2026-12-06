@@ -14,6 +14,7 @@ import { ConversationDetailScreen } from '../screens/ConversationDetailScreen';
 import { ChannelInfoScreen } from '../screens/ChannelInfoScreen';
 import { NotificationsScreen } from '../screens/NotificationsScreen';
 import { WorkspaceSetupScreen, JoinProjectScreen } from '../screens/WorkspaceSetupScreen';
+import { ForwardMessageScreen } from '../screens/ForwardMessageScreen';
 import { StartDirectScreen } from '../screens/StartDirectScreen';
 import { CreateTicketScreen } from '../screens/CreateTicketScreen';
 import { MemberDirectoryScreen } from '../screens/MemberDirectoryScreen';
@@ -95,6 +96,7 @@ function AppNavigator(): React.JSX.Element {
       <AppStack.Screen name="Conversations" component={ConversationsScreen} options={{ headerShown: false }} />
       <AppStack.Screen name="Home" component={HomeScreen} options={{ headerShown: false }} />
       <AppStack.Screen name="CreateTicket" component={CreateTicketScreen} options={{ title: 'New support ticket' }} />
+      <AppStack.Screen name="ForwardMessage" component={ForwardMessageScreen} options={{ title: 'Forward message' }} />
       <AppStack.Screen name="StartDirect" component={StartDirectScreen} options={{ title: 'New direct message' }} />
       <AppStack.Screen name="MemberDirectory" component={MemberDirectoryScreen} options={{ title: 'Member directory' }} />
       <AppStack.Screen name="WorkspaceSearch" component={WorkspaceSearchScreen} options={{ title: 'Search workspace' }} />

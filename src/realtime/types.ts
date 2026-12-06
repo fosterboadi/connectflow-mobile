@@ -3,7 +3,7 @@ import type { Message } from '../types/api';
 export type ConnectionState = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'disconnected' | 'error';
 
 export type ChatSocketEvent =
-  | { type: 'chat_message'; message: string; message_id: string; sender_id: string | number; sender_name: string; status: string; timestamp: string; is_pinned?: boolean }
+  | { type: 'chat_message'; message: string; message_id: string; sender_id: string | number; sender_name: string; status: string; timestamp: string; is_pinned?: boolean; message_type?: string; attachments?: Message['attachments']; parent_details?: Message['parent_details'] }
   | { type: 'message_pinned' | 'message_unpinned'; message_id: string; is_pinned: boolean }
   | { type: 'reaction_update'; message_id: string; reaction_records?: Message['reactions'] | null }
   | { type: 'message_update'; message_id: string; message: string }
@@ -63,14 +63,14 @@ export function socketEventToMessage(event: Extract<ChatSocketEvent, { type: 'ch
       timezone: 'UTC',
     },
     content: event.message,
-    message_type: 'TEXT',
+    message_type: event.message_type ?? 'TEXT',
     status: event.status,
-    parent_message: null,
-    parent_details: null,
+    parent_message: event.parent_details?.id ?? null,
+    parent_details: event.parent_details ?? null,
     created_at: event.timestamp,
     is_deleted: false,
     is_pinned: event.is_pinned ?? false,
-    attachments: [],
+    attachments: event.attachments ?? [],
     reactions: [],
   };
 }

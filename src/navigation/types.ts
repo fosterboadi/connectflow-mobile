@@ -13,6 +13,7 @@ export type AppStackParamList = {
   ProjectMembership: { projectId: string };
   ProjectMeetings: { projectId: string };
   StartDirect: undefined;
+  ForwardMessage: { messageId: string };
   CreateTicket: undefined;
   FeatureList: { featureKey: string; itemId?: string };
   ProjectDetail: { projectId: string; title: string };
