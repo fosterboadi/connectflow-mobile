@@ -9,6 +9,7 @@ export type AppStackParamList = {
   WorkspaceSearch: undefined;
   MemberDirectory: undefined;
   MemberProfile: { memberId: string };
+  EditWorkspaceForm: { formId?: string };
   WorkspaceForm: { formId: string };
   ProjectFiles: { projectId: string };
   ProjectMembership: { projectId: string };

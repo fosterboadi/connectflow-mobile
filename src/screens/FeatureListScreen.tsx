@@ -102,6 +102,9 @@ export function FeatureListScreen({ route, navigation }: Props): React.JSX.Eleme
       {!itemId && feature.key === 'support' ? <Pressable accessibilityRole="button" onPress={() => navigation.navigate('CreateTicket')} style={styles.row}>
         <Text style={styles.link}>Create support ticket</Text>
       </Pressable> : null}
+      {!itemId && feature.key === 'forms' ? <Pressable accessibilityRole="button" onPress={() => navigation.navigate('EditWorkspaceForm', {})} style={styles.row}>
+        <Text style={styles.link}>Create form</Text>
+      </Pressable> : null}
       <FlatList
         data={rows}
         keyExtractor={(item, index) => String(item.id ?? index)}
