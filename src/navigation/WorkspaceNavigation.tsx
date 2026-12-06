@@ -34,6 +34,7 @@ const activeDestinations: Record<keyof AppStackParamList, Destination> = {
   TimeOff: 'Home',
   Bookings: 'Home',
   WorkspaceSearch: 'Home',
+  MemberDirectory: 'Home',
   MemberProfile: 'Home',
   StartDirect: 'Conversations',
   CreateTicket: 'Home',
