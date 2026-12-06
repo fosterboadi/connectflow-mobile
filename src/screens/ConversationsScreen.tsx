@@ -1,6 +1,7 @@
 import Feather from '@expo/vector-icons/Feather';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { AppState, Platform, FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { chatApi } from '../api';
@@ -55,7 +56,11 @@ export function ConversationInbox({ openChannel, selected, compact = false }: {
   const [filter, setFilter] = useState<'all' | 'unread' | 'favorites'>('all');
   const { favoriteIds, toggleFavorite, ready: favoritesReady } = useFavoriteChannels();
 
+  const loadingChannels = useRef(false);
+  const initialLoad = useRef(true);
   const load = useCallback(async (refresh = false) => {
+    if (loadingChannels.current) return;
+    loadingChannels.current = true;
     setError(null);
     if (refresh) setRefreshing(true);
     else setLoading(true);
@@ -64,12 +69,29 @@ export function ConversationInbox({ openChannel, selected, compact = false }: {
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Unable to load conversations.');
     } finally {
+      loadingChannels.current = false;
+      initialLoad.current = false;
       setLoading(false);
       setRefreshing(false);
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useFocusEffect(useCallback(() => {
+    void load(!initialLoad.current);
+    const refresh = () => { void load(true); };
+    if (Platform.OS === 'web') {
+      window.addEventListener('online', refresh);
+      return () => window.removeEventListener('online', refresh);
+    }
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refresh();
+    });
+    const focusSubscription = Platform.OS === 'android' ? AppState.addEventListener('focus', refresh) : null;
+    return () => {
+      subscription.remove();
+      focusSubscription?.remove();
+    };
+  }, [load]));
   const filteredChannels = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
     return channels
