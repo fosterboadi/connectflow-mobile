@@ -1,8 +1,10 @@
 import { randomUUID } from 'expo-crypto';
+import * as DocumentPicker from 'expo-document-picker';
+import { VoiceNoteButton, type VoiceNote } from '../components/VoiceNoteButton';
 import Feather from '@expo/vector-icons/Feather';
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, FlatList, KeyboardAvoidingView, Platform, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, AppState, FlatList, KeyboardAvoidingView, Linking, Platform, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { chatApi } from '../api';
@@ -35,6 +37,9 @@ export function ConversationDetailScreen({ route, navigation }: Props): React.JS
   const [error, setError] = useState<string | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [attachment, setAttachment] = useState<DocumentPicker.DocumentPickerAsset | null>(null);
+  const [voice, setVoice] = useState<VoiceNote | null>(null);
+  const [recording, setRecording] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [connection, setConnection] = useState<ConnectionState>('idle');
   const [typing, setTyping] = useState<string | null>(null);
@@ -56,7 +61,7 @@ export function ConversationDetailScreen({ route, navigation }: Props): React.JS
   const pendingLoad = useRef<Promise<void> | null>(null);
   const timelineRevision = useRef(0);
   const sendPending = useRef(false);
-  const attemptedSend = useRef<{ id: string; channelId: string; body: string; parentId: string | null } | null>(null);
+  const attemptedSend = useRef<{ id: string; channelId: string; body: string; parentId: string | null; mediaUri: string | null } | null>(null);
   const focused = useRef(false);
   const visibleMessages = useMemo(() => {
     const normalizedQuery = searchQuery.trim().toLowerCase();
@@ -178,29 +183,76 @@ export function ConversationDetailScreen({ route, navigation }: Props): React.JS
 
   async function send(): Promise<void> {
     const trimmed = content.trim();
-    if (!trimmed || sendPending.current) return;
+    if ((!trimmed && !attachment && !voice) || sendPending.current || recording) return;
     sendPending.current = true;
     setSending(true);
     setSendError(null);
     try {
       const parentId = replyTo?.id ?? null;
+      const mediaUri = voice?.uri ?? attachment?.uri ?? null;
       let attempt = attemptedSend.current;
-      if (!attempt || attempt.channelId !== channelId || attempt.body !== trimmed || attempt.parentId !== parentId) {
-        attempt = { id: randomUUID(), channelId, body: trimmed, parentId };
+      if (!attempt || attempt.channelId !== channelId || attempt.body !== trimmed || attempt.parentId !== parentId || attempt.mediaUri !== mediaUri) {
+        attempt = { id: randomUUID(), channelId, body: trimmed, parentId, mediaUri };
         attemptedSend.current = attempt;
       }
-      const message = await chatApi.sendMessage(channelId, trimmed, parentId, attempt.id);
+      let message: Message;
+      if (attachment || voice) {
+        const body = new FormData();
+        body.append('channel', channelId);
+        body.append('content', trimmed);
+        body.append('client_message_id', attempt.id);
+        if (parentId) body.append('parent_message', parentId);
+        if (attachment?.file && Platform.OS === 'web') {
+          body.append('file', attachment.file, attachment.name);
+        } else {
+          const file = voice
+            ? { uri: voice.uri, type: 'audio/mp4', name: 'voice-message.m4a' }
+            : { uri: attachment?.uri, type: attachment?.mimeType || 'application/octet-stream', name: attachment?.name };
+          body.append('file', file as unknown as Blob);
+        }
+        if (voice) body.append('voice_duration', String(voice.duration));
+        message = await chatApi.sendMedia(body);
+      } else {
+        message = await chatApi.sendMessage(channelId, trimmed, parentId, attempt.id);
+      }
       attemptedSend.current = null;
       timelineRevision.current += 1;
       setMessages((current) => current.some((item) => item.id === message.id) ? current : [...current, message]);
       scrollOnRender.current = !searchQuery && !savedOnly;
       setContent('');
+      setAttachment(null);
+      setVoice(null);
       setReplyTo(null);
     } catch (requestError) {
       setSendError(requestError instanceof Error ? requestError.message : 'Unable to send message.');
     } finally {
       sendPending.current = false;
       setSending(false);
+    }
+  }
+
+  async function chooseAttachment() {
+    setSendError(null);
+    try {
+      const result = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true });
+      if (result.canceled || !result.assets[0]) return;
+      const file = result.assets[0];
+      if (file.size && file.size > 100 * 1024 * 1024) throw new Error('Choose a file no larger than 100 MB.');
+      if (Platform.OS === 'web' && !file.file) throw new Error('The browser did not provide the selected file.');
+      setAttachment(file);
+      setVoice(null);
+    } catch (requestError) {
+      setSendError(requestError instanceof Error ? requestError.message : 'Unable to choose a file.');
+    }
+  }
+
+  async function openMedia(url: string) {
+    try {
+      const target = new URL(url);
+      if (target.protocol !== 'https:') throw new Error('Unsupported file URL.');
+      await Linking.openURL(target.href);
+    } catch {
+      setSendError('Unable to open this file.');
     }
   }
 
@@ -362,6 +414,14 @@ export function ConversationDetailScreen({ route, navigation }: Props): React.JS
                 </View>
                 {item.parent_details ? <Text numberOfLines={1} style={styles.replyPreview}>Replying to {item.parent_details.sender_name}: {item.parent_details.content}</Text> : null}
                 <Text style={[styles.content, own && styles.ownContent]}>{item.is_deleted ? 'This message was deleted.' : item.content}</Text>
+                {!item.is_deleted ? item.attachments.map((file) => <Pressable key={file.id ?? file.url} accessibilityRole="button"
+                  onPress={() => void openMedia(file.url)} style={styles.messageAction}>
+                  <Text style={styles.actionText}>{file.name ? `Open ${file.name}` : 'Open attachment'}</Text>
+                </Pressable>) : null}
+                {!item.is_deleted && item.voice_message_url ? <Pressable accessibilityRole="button"
+                  onPress={() => void openMedia(item.voice_message_url!)} style={styles.messageAction}>
+                  <Text style={styles.actionText}>Open voice note{item.voice_duration ? ` (${item.voice_duration}s)` : ''}</Text>
+                </Pressable> : null}
                 {item.reactions.length > 0 ? <View style={styles.reactions}>{item.reactions.map((reaction) => <View key={reaction.id} style={styles.reaction}><Text style={styles.reactionText}>{reaction.emoji} {reaction.username}</Text></View>)}</View> : null}
                 {item.is_pinned ? <Text style={styles.savedLabel}>Pinned</Text> : null}
                 {item.is_starred ? <Text style={styles.savedLabel}>Saved for follow-up</Text> : null}
@@ -393,7 +453,7 @@ export function ConversationDetailScreen({ route, navigation }: Props): React.JS
                     <Text style={styles.actionText}>{savingId === item.id ? 'Saving…' : item.is_starred ? 'Remove save' : 'Save message'}</Text>
                   </Pressable>
                   {own && !item.is_deleted && ['TEXT', 'EMOJI'].includes(item.message_type) ? (
-                    <Pressable accessibilityRole="button" style={styles.messageAction} disabled={messageActionPending} onPress={() => {
+                    <Pressable accessibilityRole="button" style={styles.messageAction} disabled={recording || messageActionPending} onPress={() => {
                       setSendError(null);
                       setDeleteConfirmation(null);
                       setMessageEdit({ id: item.id, text: item.content });
@@ -429,6 +489,21 @@ export function ConversationDetailScreen({ route, navigation }: Props): React.JS
           <Pressable accessibilityRole="button" disabled={messageActionPending} onPress={() => setDeleteConfirmation(null)}><Text style={styles.actionText}>Cancel</Text></Pressable>
           <Pressable accessibilityRole="button" disabled={messageActionPending} onPress={() => void deleteMessage(deleteConfirmation)}><Text style={styles.actionText}>Delete</Text></Pressable>
         </View> : null}
+        {!messageEdit ? <View style={styles.replyBar}>
+          <Pressable accessibilityRole="button" disabled={sending || recording} onPress={() => void chooseAttachment()}>
+            <Text style={styles.actionText}>Attach file</Text>
+          </Pressable>
+          <VoiceNoteButton disabled={sending} onActive={setRecording} onError={setSendError} onRecording={(note) => {
+            setVoice(note);
+            setAttachment(null);
+            setSendError(null);
+          }} />
+          {attachment || voice ? <Pressable accessibilityRole="button" disabled={sending || recording} onPress={() => {
+            setAttachment(null); setVoice(null);
+          }}>
+            <Text style={styles.actionText}>Remove {attachment?.name ?? 'voice note'}</Text>
+          </Pressable> : null}
+        </View> : null}
         {messageEdit ? <View style={styles.composer}>
           <TextInput accessibilityLabel="Edit message text" multiline editable={!messageActionPending} value={messageEdit.text}
             onChangeText={(text) => setMessageEdit((current) => current ? { ...current, text } : null)} style={styles.input} />
@@ -436,7 +511,7 @@ export function ConversationDetailScreen({ route, navigation }: Props): React.JS
           <Pressable accessibilityRole="button" disabled={messageActionPending || !messageEdit.text.trim()} onPress={() => void editMessage()}><Text style={styles.actionText}>Save</Text></Pressable>
         </View> : <View style={styles.composer}>
           <TextInput accessibilityLabel="Message" editable={!sending} multiline onChangeText={updateContent} placeholder="Share an update with your team..." placeholderTextColor={theme.colors.mutedText} value={content} style={styles.input} />
-          <Pressable accessibilityRole="button" accessibilityLabel="Send message" disabled={sending || !content.trim()} onPress={() => void send()} style={({ pressed }) => [styles.send, pressed && styles.pressed, (!content.trim() || sending) && styles.disabled]}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Send message" disabled={sending || recording || (!content.trim() && !attachment && !voice)} onPress={() => void send()} style={({ pressed }) => [styles.send, pressed && styles.pressed, (!content.trim() || sending) && styles.disabled]}>
             <Feather name={sending ? 'clock' : 'send'} color={theme.colors.surface} size={19} />
           </Pressable>
         </View>}

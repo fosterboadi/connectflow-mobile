@@ -11,7 +11,7 @@ export type ApiClientOptions = {
   refreshToken?: TokenProvider;
   onUnauthorized?: () => void | Promise<void>;
 };
-export type RequestOptions = Omit<RequestInit, 'body'> & { body?: JsonObject | unknown[] | string | FormData };
+export type RequestOptions = Omit<RequestInit, 'body'> & { body?: JsonObject | unknown[] | string | FormData; timeoutMs?: number };
 
 function safeBody(value: unknown): JsonObject | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as JsonObject : null;
@@ -42,7 +42,8 @@ export class ApiClient {
 
   async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), this.timeoutMs);
+    const { timeoutMs = this.timeoutMs, ...requestOptions } = options;
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
     if (!this.baseUrl) throw new ApiError('The API URL is not configured.', 0);
     let token = await this.getToken();
     const headers = new Headers(options.headers);
@@ -52,7 +53,7 @@ export class ApiClient {
 
     try {
       const request = (): Promise<Response> => fetch(`${this.baseUrl}/${path.replace(/^\/+/, '')}`, {
-        ...options,
+        ...requestOptions,
         body: options.body === undefined || typeof options.body === 'string' || options.body instanceof FormData ? options.body : JSON.stringify(options.body),
         headers,
         signal: controller.signal,
