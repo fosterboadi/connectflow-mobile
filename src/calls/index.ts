@@ -1,1 +1,2 @@
-export { callApi, callCapabilities, getCallWebSocketPath } from './service';
+export { callApi, getCallWebSocketPath } from './service';
+export type { CallKind } from './service';

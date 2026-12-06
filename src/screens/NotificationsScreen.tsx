@@ -1,6 +1,6 @@
 import Feather from '@expo/vector-icons/Feather';
 import { useCallback, useEffect, useState } from 'react';
-import { FlatList, Linking, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Linking, Platform, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { AppStackParamList } from '../navigation/types';
@@ -56,7 +56,9 @@ export function NotificationsScreen({ navigation, route }: NativeStackScreenProp
       const channel = target.pathname.match(/^\/channels\/([a-f0-9-]{36})\/$/i);
       const project = target.pathname.match(/^\/organization\/projects\/([a-f0-9-]{36})\/$/i);
       const meetings = target.pathname.match(/^\/organization\/projects\/([a-f0-9-]{36})\/meetings\/$/i);
-      if (channel?.[1]) navigation.navigate('ConversationDetail', { channelId: channel[1], title: 'Conversation' });
+      const call = target.pathname.match(/^\/calls\/([a-f0-9-]{36})\/$/i);
+      if (call?.[1] && Platform.OS !== 'web') navigation.navigate('NativeCall', { callId: call[1] });
+      else if (channel?.[1]) navigation.navigate('ConversationDetail', { channelId: channel[1], title: 'Conversation' });
       else if (meetings?.[1]) navigation.navigate('ProjectMeetings', { projectId: meetings[1] });
       else if (project?.[1]) navigation.navigate('ProjectDetail', { projectId: project[1], title: 'Project' });
       else await Linking.openURL(target.href);
